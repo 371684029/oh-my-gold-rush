@@ -353,6 +353,78 @@ function clearScorecardCache() {
   _scorecardCacheVal = null;
 }
 
+function buildHonestVerdictBox(metrics5d, metrics20d, isSealed) {
+  const m5 = metrics5d || {};
+  const rep5 = m5.calibration || {};
+  const bull5 = m5.alwaysBullish || {};
+  const econ5 = m5.economic || {};
+  const rep20 = metrics20d?.calibration || {};
+
+  if (!rep5.sampleCount || rep5.sampleCount < 6) {
+    return `<div class="fc-sc-honest neutral">
+      <div class="fc-sc-honest-head"><strong>直白体检：</strong>${isSealed ? '实盘留底样本正在积累中' : '历史核对样本积累中'}</div>
+      <div class="fc-sc-honest-body">系统已开启不可篡改每日留底。满 10 笔到期实盘后，这里会直接给出“哪里准、哪里不准、怎么用最划算”的大白话体检结论，绝不拿两三天的运气忽悠你。</div>
+    </div>`;
+  }
+
+  const cov5 = rep5.coverage80Pct;
+  const dir5 = rep5.directionHitRatePct;
+  const dir20 = rep20.directionHitRatePct;
+  const ddSaved = econ5.ddReductionPct;
+  const covGood = cov5 != null && cov5 >= 72 && cov5 <= 88;
+  const dirWeak = dir5 != null && rep5.directionTotal >= 8 && dir5 < 45;
+  const dirStrong = dir5 != null && rep5.directionTotal >= 8 && dir5 >= 55 && (bull5.excessHitRatePct == null || bull5.excessHitRatePct >= 0);
+
+  const strengths = [];
+  const caveats = [];
+
+  if (covGood) {
+    strengths.push(`预测区间兜底靠谱（约 ${(cov5 / 10).toFixed(1)}/10 次实盘落在预测带内）`);
+  } else if (cov5 != null && cov5 > 88) {
+    caveats.push(`预测带目前画得偏宽（命中 ${cov5}%），安全余量大但范围较松`);
+  } else if (cov5 != null) {
+    caveats.push(`近期行情振幅超出预期，区间兜住率只有 ${cov5}%`);
+  }
+
+  if (ddSaved != null && ddSaved >= 1.0) {
+    strengths.push(`按信号分批控仓比一直满仓死拿少亏 ${ddSaved.toFixed(1)}% 最大回撤`);
+  }
+
+  if (dirWeak) {
+    caveats.push(`单猜 5 天短线涨跌方向偏弱（仅 ${dir5}%${dir20 != null ? `，20 天为 ${dir20}%` : ''}）`);
+  } else if (dirStrong) {
+    strengths.push(`5 天涨跌方向胜率 ${dir5}%，跑赢无脑看涨`);
+  }
+
+  let tone = 'good';
+  let headline = '区间靠谱 · 方向与风控表现均衡';
+  let advice = '可以同时参考中间走势线与上下波动带，分批执行即可。';
+
+  if (!covGood && cov5 != null && cov5 < 68) {
+    tone = 'warn';
+    headline = '近期行情剧变 · 模型处于降级警戒期';
+    advice = '当前市场波动超出历史规律，模型仅供参考，建议大幅降低仓位或先观望，等区间命中率回到 75% 以上再恢复正常使用。';
+  } else if (covGood && dirWeak) {
+    tone = 'caution';
+    headline = '防大跌与画区间靠谱 · 但短线猜涨跌偏弱';
+    advice = '说人话：这段时间别拿它重仓赌未来 5 天是涨还是跌，最值钱的用法是看清“最坏可能跌到哪（下沿）”并按提示控制仓位。';
+  } else if (dirWeak) {
+    tone = 'caution';
+    headline = '短线方向把握偏弱 · 建议只看波动范围与仓位控制';
+    advice = '近期拐点频发，建议用上下波动带做风险底线，不要因为中位线略微偏多就一把梭哈。';
+  }
+
+  const parts = [];
+  if (strengths.length) parts.push(`<strong>强项：</strong>${strengths.join('；')}。`);
+  if (caveats.length) parts.push(`<strong>短板：</strong>${caveats.join('；')}。`);
+  parts.push(`<strong>怎么用最靠谱：</strong>${advice}`);
+
+  return `<div class="fc-sc-honest ${tone}" id="fc-sc-honest-${isSealed ? 'sealed' : 'replay'}">
+    <div class="fc-sc-honest-head"><strong>直白体检：</strong>${esc(headline)}</div>
+    <div class="fc-sc-honest-body">${parts.join(' ')}</div>
+  </div>`;
+}
+
 function renderEnhancedTile(title, metrics, regimeAwareDays = 0) {
   const rep = metrics.calibration;
   const rawRep = metrics.rawCalibration;
@@ -360,35 +432,51 @@ function renderEnhancedTile(title, metrics, regimeAwareDays = 0) {
   const rev = metrics.revisionSkill;
   const econ = metrics.economic;
 
-  const covCls = rep.calibrationVerdict === 'well_calibrated'
+  const dirWeak = rep.directionTotal >= 8 && rep.directionHitRatePct != null && rep.directionHitRatePct < 45;
+  let covCls = rep.calibrationVerdict === 'well_calibrated'
     ? 'good'
     : rep.calibrationVerdict === 'insufficient'
       ? 'neutral'
       : 'warn';
+  let badgeLabel = rep.calibrationLabel;
+
+  if (rep.calibrationVerdict === 'well_calibrated' && dirWeak) {
+    covCls = 'caution';
+    badgeLabel = '区间准 · 方向弱';
+  } else if (rep.calibrationVerdict === 'well_calibrated') {
+    badgeLabel = '区间校准正常';
+  } else if (rep.calibrationVerdict === 'under_covered') {
+    badgeLabel = '区间偏窄 · 易越界';
+  } else if (rep.calibrationVerdict === 'over_covered') {
+    badgeLabel = '区间偏宽 · 偏保守';
+  }
 
   const covStr = rep.coverage80Pct != null ? `${rep.coverage80Pct}%` : '—';
   const tailStr = rep.lowerTailBreachPct != null && rep.upperTailBreachPct != null
-    ? `下/上越界 ${rep.lowerTailBreachPct}% / ${rep.upperTailBreachPct}% · 核心带 ${rep.coverage50Pct ?? '—'}%`
-    : `目标 75%–85% · 样本 ${rep.sampleCount}`;
+    ? `跌穿下沿 ${rep.lowerTailBreachPct}% · 涨破上沿 ${rep.upperTailBreachPct}% · 常见区命中 ${rep.coverage50Pct ?? '—'}%`
+    : `理想 75%–85% · 样本 ${rep.sampleCount}`;
 
   const dirStr = rep.directionHitRatePct != null
     ? `${rep.directionHitRatePct}% (${rep.directionHits}/${rep.directionTotal})`
     : '—';
   const bullSub = bull && bull.alwaysBullishHitRatePct != null
-    ? `vs 永远看涨 ${bull.alwaysBullishHitRatePct}% (${fmtSigned(bull.excessHitRatePct, 1)})`
-    : (rep.directionWilson95 ? `95%CI ${rep.directionWilson95.lowPct}%–${rep.directionWilson95.highPct}%` : '样本积累中');
+    ? `对比无脑看涨 ${bull.alwaysBullishHitRatePct}%（差值 ${fmtSigned(bull.excessHitRatePct, 1)}）`
+    : (rep.directionWilson95 ? `95%置信区间 ${rep.directionWilson95.lowPct}%–${rep.directionWilson95.highPct}%` : '有效方向样本积累中');
 
   const crpsStr = rep.meanCrps != null ? `${rep.meanCrps.toFixed(2)}%` : '—';
   const crpssStr = rep.crpss != null ? fmtSigned(rep.crpss * 100, 1) : '—';
   const revSub = rev && rev.improvementRatePct != null
-    ? `较基准 ${crpssStr} · 修正改善 ${rev.improvementRatePct}% (${rev.improvedCount}/${rev.totalCount})`
-    : `较基准 ${crpssStr}`;
+    ? `比历史平均 ${crpssStr} · 纠偏更准 ${rev.improvementRatePct}% (${rev.improvedCount}/${rev.totalCount})`
+    : `比历史平均 ${crpssStr}`;
 
   const econVal = econ && econ.paperMaxDdPct != null
     ? `${econ.paperMaxDdPct.toFixed(1)}%`
     : '—';
+  const ddDeltaTxt = econ && econ.ddReductionPct != null
+    ? (econ.ddReductionPct >= 0 ? `少亏 ${econ.ddReductionPct.toFixed(1)}%` : `多亏 ${Math.abs(econ.ddReductionPct).toFixed(1)}%`)
+    : '';
   const econSub = econ && econ.buyHoldMaxDdPct != null
-    ? `死拿回撤 ${econ.buyHoldMaxDdPct.toFixed(1)}% · 控仓收益 ${fmtSigned(econ.paperReturnPct, 1)}`
+    ? `满仓死拿回撤 ${econ.buyHoldMaxDdPct.toFixed(1)}%（${ddDeltaTxt}）· 模拟收益 ${fmtSigned(econ.paperReturnPct, 1)}`
     : '独立周期积累中';
 
   let autoDeltaHtml = '';
@@ -401,16 +489,16 @@ function renderEnhancedTile(title, metrics, regimeAwareDays = 0) {
       const covCloser = Math.abs(rep.coverage80Pct - 80) <= Math.abs(rawRep.coverage80Pct - 80);
       const tone = (covCloser || crpsBetter) ? 'improved' : 'neutral';
       const loPart = loMoved
-        ? `<span>· 下越界 <strong>${rawRep.lowerTailBreachPct}% → ${rep.lowerTailBreachPct}%</strong></span>`
+        ? `<span>· 跌穿下沿 <strong>${rawRep.lowerTailBreachPct}% → ${rep.lowerTailBreachPct}%</strong></span>`
         : '';
       const regPart = regimeAwareDays > 0
-        ? `<span>· 分体制纠偏 <strong>${regimeAwareDays}/${rep.sampleCount}</strong> 天</span>`
+        ? `<span>· 分环境纠偏 <strong>${regimeAwareDays}/${rep.sampleCount}</strong> 天</span>`
         : '';
       autoDeltaHtml = `<div class="fc-cal-autocal ${tone}">
-        <span>自动纠偏实测：</span>
-        <span>覆盖 <strong>${rawRep.coverage80Pct}% → ${rep.coverage80Pct}%</strong></span>
+        <span>自动纠偏效果：</span>
+        <span>区间兜住 <strong>${rawRep.coverage80Pct}% → ${rep.coverage80Pct}%</strong></span>
         ${loPart}
-        <span>· CRPS <strong>${rawRep.meanCrps.toFixed(2)}% → ${rep.meanCrps.toFixed(2)}%</strong></span>
+        <span>· 综合误差 <strong>${rawRep.meanCrps.toFixed(2)}% → ${rep.meanCrps.toFixed(2)}%</strong></span>
         ${regPart}
       </div>`;
     }
@@ -419,26 +507,26 @@ function renderEnhancedTile(title, metrics, regimeAwareDays = 0) {
   return `<div class="fc-cal-card">
     <div class="fc-cal-head">
       <span class="fc-cal-title">${esc(title)}</span>
-      <span class="fc-cal-badge ${covCls}">${esc(rep.calibrationLabel)} · 样本 ${rep.sampleCount}</span>
+      <span class="fc-cal-badge ${covCls}">${esc(badgeLabel)} · ${rep.sampleCount} 笔</span>
     </div>
     <div class="fc-cal-metrics fc-cal-metrics-4">
-      <div class="fc-cal-m">
-        <div class="fc-cal-k">1. 方向净胜率</div>
+      <div class="fc-cal-m" title="过滤掉涨跌幅不到 0.2% 的持平震荡日后，看模型猜涨跌的命中率，并与「永远看涨」笨办法对比">
+        <div class="fc-cal-k">1. 猜涨跌准不准</div>
         <div class="fc-cal-v">${esc(dirStr)}</div>
         <div class="fc-cal-s">${esc(bullSub)}</div>
       </div>
-      <div class="fc-cal-m">
-        <div class="fc-cal-k">2. 区间与尾险校准</div>
+      <div class="fc-cal-m" title="实盘收盘价落在 80% 预测波动带 (P10–P90) 内的比例，理想落在 75%–85% 之间（太低易踏空急跌，太高说明画得太松）">
+        <div class="fc-cal-k">2. 预测区间兜不兜得住</div>
         <div class="fc-cal-v">${esc(covStr)}</div>
         <div class="fc-cal-s">${esc(tailStr)}</div>
       </div>
-      <div class="fc-cal-m">
-        <div class="fc-cal-k">3. 概率技巧与修正改善</div>
+      <div class="fc-cal-m" title="CRPS 综合概率误差（越小越准），以及自动纠偏后的中位预测比原始模型更接近实盘的比例">
+        <div class="fc-cal-k">3. 平均误差与纠偏效果</div>
         <div class="fc-cal-v">${esc(crpsStr)}</div>
         <div class="fc-cal-s">${esc(revSub)}</div>
       </div>
-      <div class="fc-cal-m">
-        <div class="fc-cal-k">4. 经济控仓最大回撤</div>
+      <div class="fc-cal-m" title="严格无杠杆、无未来函数：按模型强弱动态调仓（25%–90%）的最大回撤 vs 始终 100% 满仓死拿的最大回撤">
+        <div class="fc-cal-k">4. 按提示控仓少亏多少</div>
         <div class="fc-cal-v">${esc(econVal)}</div>
         <div class="fc-cal-s">${esc(econSub)}</div>
       </div>
@@ -450,7 +538,7 @@ function renderEnhancedTile(title, metrics, regimeAwareDays = 0) {
 function renderReconciliationTableHtml(rows, tableId, isSealed) {
   if (!rows || !rows.length) {
     return `<div class="fc-recon-empty">${isSealed
-      ? '实盘封板已自动启用，首批封板快照将在满 5 个交易日收盘后自动核销并列出逐笔对账记录。'
+      ? '每日自动封存留底已启动：首批留底快照将在 5 个交易日收盘后自动核对，并在这里逐笔摊开晒单。'
       : '暂无已到期对账样本。'}</div>`;
   }
   const bodyHtml = rows.map(r => {
@@ -470,17 +558,17 @@ function renderReconciliationTableHtml(rows, tableId, isSealed) {
   }).join('');
 
   return `<details class="fc-recon-details" id="${esc(tableId)}">
-    <summary class="fc-recon-summary">展开最近 ${rows.length} 笔 5 日预测逐日对账明细</summary>
+    <summary class="fc-recon-summary">点开逐笔核对：最近 ${rows.length} 次 5 日预测 vs 真实收盘</summary>
     <div class="fc-audit-wrap">
       <table class="fc-ref-table">
         <thead>
           <tr>
-            <th>预测基准日</th>
-            <th>到期目标日</th>
-            <th>当时预测 P50 (P10 ～ P90)</th>
-            <th>5日实盘</th>
-            <th>区间判定</th>
-            <th>自动纠偏效果</th>
+            <th>哪天做的预测</th>
+            <th>5 天后到期日</th>
+            <th>当时预测涨跌 (波动带)</th>
+            <th>实际涨跌</th>
+            <th>区间兜住没</th>
+            <th>自动纠偏帮上忙没</th>
           </tr>
         </thead>
         <tbody>${bodyHtml}</tbody>
@@ -489,14 +577,14 @@ function renderReconciliationTableHtml(rows, tableId, isSealed) {
   </details>`;
 }
 
-/** 渲染 `/forecast` 页面的「信任一致」双轨四维实盘成绩单 HTML */
+/** 渲染 `/forecast` 页面的「预测准不准」双轨四维实盘成绩单 HTML */
 function renderForecastScorecardHtml(scorecard, sourceHealth = []) {
   if (!scorecard) return '';
 
   const na = scorecard.newsAuditCounts || {};
   const openSources = (sourceHealth || []).filter(s => s.state === 'open');
   const healthText = openSources.length > 0
-    ? `数据源熔断保护中: ${openSources.map(s => `${s.source}(${s.cooldownRemainingSec}s)`).join(', ')}`
+    ? `外部行情源临时保护中: ${openSources.map(s => `${s.source}(${s.cooldownRemainingSec}s)`).join(', ')}`
     : '外部数据源正常';
 
   const sl = scorecard.sealedLedger || {
@@ -515,42 +603,44 @@ function renderForecastScorecardHtml(scorecard, sourceHealth = []) {
   const progressPct = Math.min(100, Math.round((sl.matured5dCount / Math.max(1, sl.minRequiredSamples)) * 100));
 
   const sealedNotice = sl.readyForPrimary
-    ? `不可篡改封板账本已累计 <strong>${sl.uniqueDates}</strong> 个交易日（已到期核销 5 日 <strong>${sl.matured5dCount}</strong> 笔 · 20 日 <strong>${sl.matured20dCount}</strong> 笔），绝不事后改写。`
-    : `实盘封板积累中（已到期 <strong>${sl.matured5dCount}/${sl.minRequiredSamples}</strong> 笔 · 已封板 <strong>${sl.uniqueDates}</strong> 天）：满 ${sl.minRequiredSamples} 笔前默认参考「近 ${scorecard.windowTradingDays} 日因果回放」，杜绝小样本误导。`;
+    ? `每日封存留底已积累 <strong>${sl.uniqueDates}</strong> 天（已到期摊牌：5 日 <strong>${sl.matured5dCount}</strong> 笔 · 20 日 <strong>${sl.matured20dCount}</strong> 笔），历史记录只增不改、绝不事后改卷。`
+    : `实盘留底积累中（已到期 <strong>${sl.matured5dCount}/${sl.minRequiredSamples}</strong> 笔 · 已封存 <strong>${sl.uniqueDates}</strong> 天）：满 ${sl.minRequiredSamples} 笔前默认展示「近 ${scorecard.windowTradingDays} 天不偷看未来实测」，避免样本太少产生误导。`;
 
-  return `<section class="fc-scorecard-panel glass-strong" id="fc-scorecard-panel" aria-label="双轨四维实盘校准成绩单">
+  return `<section class="fc-scorecard-panel glass-strong" id="fc-scorecard-panel" aria-label="预测准不准实盘对账成绩单">
     <div class="fc-cal-topbar">
       <div>
-        <h3 class="fc-cal-main-title">信任一致 · 双轨四维预测校验成绩单</h3>
+        <h3 class="fc-cal-main-title">预测准不准？实盘对账成绩单</h3>
         <div class="fc-cal-submeta">
-          <span>防钓鱼审计：实证 ${na.confirmed || 0} 天 · 拦截钓鱼 ${na.baitSuspected || 0} 天 · 滤除噪音 ${na.noiseFiltered || 0} 天</span>
+          <span>假消息拦截：核实有效 ${na.confirmed || 0} 天 · 拦截诱多/诱空 ${na.baitSuspected || 0} 天 · 滤除杂音 ${na.noiseFiltered || 0} 天</span>
           <span aria-hidden="true">·</span>
           <span class="${openSources.length > 0 ? 'tone-bear' : 'tone-bull'}">${esc(healthText)}</span>
         </div>
       </div>
       <div class="fc-segmented fc-sc-tabs" role="tablist" aria-label="成绩单数据源切换">
-        <button type="button" role="tab" class="fc-seg-btn ${defaultTab === 'sealed' ? 'active' : ''}" id="tab-sc-sealed" aria-selected="${defaultTab === 'sealed'}" onclick="setScorecardTab('sealed')">实盘封板对账 (${sl.matured5dCount})</button>
-        <button type="button" role="tab" class="fc-seg-btn ${defaultTab === 'replay' ? 'active' : ''}" id="tab-sc-replay" aria-selected="${defaultTab === 'replay'}" onclick="setScorecardTab('replay')">近 ${scorecard.windowTradingDays} 日因果回放</button>
+        <button type="button" role="tab" class="fc-seg-btn ${defaultTab === 'sealed' ? 'active' : ''}" id="tab-sc-sealed" aria-selected="${defaultTab === 'sealed'}" onclick="setScorecardTab('sealed')">实盘留底对账 (${sl.matured5dCount})</button>
+        <button type="button" role="tab" class="fc-seg-btn ${defaultTab === 'replay' ? 'active' : ''}" id="tab-sc-replay" aria-selected="${defaultTab === 'replay'}" onclick="setScorecardTab('replay')">近 ${scorecard.windowTradingDays} 天不偷看未来实测</button>
       </div>
     </div>
 
     <div class="fc-sc-progress-bar">
       <div class="fc-sc-progress-text">${sealedNotice}</div>
-      ${!sl.readyForPrimary ? `<div class="fc-sc-meter" aria-label="封板样本积累进度 ${progressPct}%"><div class="fc-sc-meter-fill" style="width:${progressPct}%"></div></div>` : ''}
+      ${!sl.readyForPrimary ? `<div class="fc-sc-meter" aria-label="实盘留底积累进度 ${progressPct}%"><div class="fc-sc-meter-fill" style="width:${progressPct}%"></div></div>` : ''}
     </div>
 
     <div id="fc-sc-pane-sealed" class="fc-sc-pane" ${defaultTab === 'sealed' ? '' : 'hidden'}>
+      ${buildHonestVerdictBox(sl.horizon5d, sl.horizon20d, true)}
       <div class="fc-cal-grid">
-        ${renderEnhancedTile('5 交易日实盘封板对账（不可篡改）', sl.horizon5d, 0)}
-        ${renderEnhancedTile('20 交易日实盘封板对账（不可篡改）', sl.horizon20d, 0)}
+        ${renderEnhancedTile('5 交易日实盘留底对账（锁死不可改）', sl.horizon5d, 0)}
+        ${renderEnhancedTile('20 交易日实盘留底对账（锁死不可改）', sl.horizon20d, 0)}
       </div>
       ${renderReconciliationTableHtml(sl.recentRows, 'fc-recon-sealed', true)}
     </div>
 
     <div id="fc-sc-pane-replay" class="fc-sc-pane" ${defaultTab === 'replay' ? '' : 'hidden'}>
+      ${buildHonestVerdictBox(scorecard.replayFourDim5d, scorecard.replayFourDim20d, false)}
       <div class="fc-cal-grid">
-        ${renderEnhancedTile('5 交易日预测校验（近 ' + scorecard.windowTradingDays + ' 日零前视回放）', scorecard.replayFourDim5d, scorecard.regimeAware5d || 0)}
-        ${renderEnhancedTile('20 交易日预测校验（近 ' + Math.max(scorecard.windowTradingDays, 110) + ' 日零前视回放）', scorecard.replayFourDim20d, scorecard.regimeAware20d || 0)}
+        ${renderEnhancedTile('5 交易日实测成绩（近 ' + scorecard.windowTradingDays + ' 天模拟）', scorecard.replayFourDim5d, scorecard.regimeAware5d || 0)}
+        ${renderEnhancedTile('20 交易日实测成绩（近 ' + Math.max(scorecard.windowTradingDays, 110) + ' 天模拟）', scorecard.replayFourDim20d, scorecard.regimeAware20d || 0)}
       </div>
       ${renderReconciliationTableHtml(scorecard.replayRecentRows, 'fc-recon-replay', false)}
     </div>
@@ -559,7 +649,7 @@ function renderForecastScorecardHtml(scorecard, sourceHealth = []) {
 
 function renderRollingCurveSvg(series) {
   if (!Array.isArray(series) || series.length < 3) {
-    return '<div class="fc-fb-empty">滚动对比曲线样本积累中（至少需要 8 笔已到期实盘观测）</div>';
+    return '<div class="fc-fb-empty">纠偏前后对比曲线样本积累中（至少需要 8 笔已到期实盘记录）</div>';
   }
   const W = 540;
   const H = 152;
@@ -584,10 +674,10 @@ function renderRollingCurveSvg(series) {
 
   return `<div class="fc-fb-chart-wrap">
     <div class="fc-fb-chart-head">
-      <span>纠偏前 vs 纠偏后 · 滚动 P10–P90 覆盖率演化（绿色阴影为 75%–85% 健康目标带）</span>
-      <span class="fc-fb-chart-stat">最新：原始 ${last.rawCoverage80Pct}% → 纠偏后 <strong>${last.calCoverage80Pct}%</strong> · CRPS ${last.rawCrpsPct.toFixed(2)}% → <strong>${last.calCrpsPct.toFixed(2)}%</strong></span>
+      <span>不纠偏 vs 自动纠偏 · 预测区间兜住率变化（绿色带是 75%–85% 理想区）</span>
+      <span class="fc-fb-chart-stat">最新：不纠偏 ${last.rawCoverage80Pct}% → 纠偏后 <strong>${last.calCoverage80Pct}%</strong> · 误差 ${last.rawCrpsPct.toFixed(2)}% → <strong>${last.calCrpsPct.toFixed(2)}%</strong></span>
     </div>
-    <svg class="fc-fb-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="纠偏前后滚动覆盖率对比曲线">
+    <svg class="fc-fb-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="纠偏前后预测区间兜住率对比曲线">
       <rect x="${padL}" y="${y85.toFixed(1)}" width="${innerW}" height="${(y75 - y85).toFixed(1)}" fill="rgba(22,163,74,0.10)"/>
       ${[40, 60, 80, 100].map(v => {
         const y = toY(v);
@@ -601,16 +691,16 @@ function renderRollingCurveSvg(series) {
       <text x="${W - padR}" y="${H - 6}" text-anchor="end" fill="#64748b" font-size="10" font-family="var(--mono)">${esc(last.date.slice(5))}</text>
     </svg>
     <div class="fc-fb-chart-legend">
-      <span><i style="border-top:2px dashed #94a3b8"></i>假如不自动纠偏（原始）</span>
-      <span><i style="border-top:2.5px solid #b8860b"></i>开启自动纠偏（实盘）</span>
-      <span><i style="background:rgba(22,163,74,0.18);height:8px"></i>75%–85% 理想覆盖带</span>
+      <span><i style="border-top:2px dashed #94a3b8"></i>假如不自动纠偏（原始模型）</span>
+      <span><i style="border-top:2.5px solid #b8860b"></i>开启自动纠偏（当前实盘）</span>
+      <span><i style="background:rgba(22,163,74,0.18);height:8px"></i>75%–85% 理想区间</span>
     </div>
   </div>`;
 }
 
 function renderFeedbackPaneInner(fb) {
   if (!fb) {
-    return '<div class="fc-fb-empty">暂无反馈闭环记录</div>';
+    return '<div class="fc-fb-empty">暂无自学习调整记录</div>';
   }
   const stateCls = fb.loopState === 'healthy' ? 'good' : fb.loopState === 'tightening' ? 'caution' : 'warn';
   const eventsHtml = (fb.events && fb.events.length)
@@ -622,7 +712,7 @@ function renderFeedbackPaneInner(fb) {
             : 'neutral';
         const outcomeText = ev.followupMetrics
           ? ev.followupMetrics.summaryText
-          : `调整后等待满 ${ev.followupHorizonSamples} 笔到期实盘自动回填药效`;
+          : `调整后等待满 ${ev.followupHorizonSamples} 笔到期实盘，自动回填改得好不好`;
         return `<article class="fc-fb-event">
           <div class="fc-fb-ev-head">
             <span class="fc-fb-ev-date">${esc(ev.date)}</span>
@@ -630,39 +720,39 @@ function renderFeedbackPaneInner(fb) {
             <span class="fc-fb-ev-status ${stCls}">${esc(ev.followupLabel)}</span>
           </div>
           <div class="fc-fb-steps">
-            <div><span class="fc-fb-step-k">1. 触发误差</span>${esc(ev.triggerSummary)}</div>
-            <div><span class="fc-fb-step-k">2. 自动归因</span>${esc(ev.rootCause)}</div>
-            <div><span class="fc-fb-step-k">3. 参数调整</span><code>${esc(ev.beforeParams)}</code> → <code>${esc(ev.afterParams)}</code></div>
-            <div><span class="fc-fb-step-k">4. 药效验真</span>${esc(outcomeText)}</div>
+            <div><span class="fc-fb-step-k">1. 发现偏差</span>${esc(ev.triggerSummary)}</div>
+            <div><span class="fc-fb-step-k">2. 原因排查</span>${esc(ev.rootCause)}</div>
+            <div><span class="fc-fb-step-k">3. 自动调参</span><code>${esc(ev.beforeParams)}</code> → <code>${esc(ev.afterParams)}</code></div>
+            <div><span class="fc-fb-step-k">4. 后续实测</span>${esc(outcomeText)}</div>
           </div>
         </article>`;
       }).join('')
-    : '<div class="fc-fb-empty">近 90 个交易日内模型运行平稳，未触发显著参数跳变或漂移警戒。</div>';
+    : '<div class="fc-fb-empty">近 90 个交易日内模型运行平稳，没有触发大幅调参或失准警戒。</div>';
 
   return `<div class="fc-fb-summary-strip">
     <span class="fc-cal-badge ${stateCls}">${esc(fb.loopLabel)}</span>
     <span class="fc-fb-summary-txt">${esc(fb.loopSummary)}</span>
-    <span class="fc-fb-verified-meta">累计反馈 ${fb.totalEvents} 次 · 已验真见效 ${fb.verifiedImprovedCount}/${fb.verifiedTotalCount}</span>
+    <span class="fc-fb-verified-meta">累计调参 ${fb.totalEvents} 次 · 实测见效 ${fb.verifiedImprovedCount}/${fb.verifiedTotalCount}</span>
   </div>
   <div class="fc-fb-latest-line">${esc(fb.latestImprovementLine)}</div>
   ${renderRollingCurveSvg(fb.rollingSeries)}
   <div class="fc-fb-timeline">${eventsHtml}</div>`;
 }
 
-/** 渲染 `/forecast` 页面的「成长一致」系统自学习与药效验真时间线 HTML */
+/** 渲染 `/forecast` 页面的「猜偏了怎么改」系统自学习与效果验证时间线 HTML */
 function renderFeedbackLoopHtml(feedbackLoop) {
   if (!feedbackLoop || (!feedbackLoop[5] && !feedbackLoop[20])) return '';
-  return `<section class="fc-feedback-panel glass-strong" id="fc-feedback-panel" aria-label="系统自学习与药效验真闭环">
+  return `<section class="fc-feedback-panel glass-strong" id="fc-feedback-panel" aria-label="系统自学习与效果验证">
     <div class="fc-cal-topbar">
       <div>
-        <h3 class="fc-cal-main-title">成长一致 · 系统自学习与 10/20 日药效验真</h3>
+        <h3 class="fc-cal-main-title">猜偏了怎么改？系统自学习与效果验证</h3>
         <div class="fc-cal-submeta">
-          <span>完整四步闭环：到期发现误差 → 零 LLM 自动归因 → 调参留痕 → 10/20 交易日后自动回填药效</span>
+          <span>四步公开留痕：到期发现偏差 → 自动找原因 → 调整参数留底 → 过 10/20 天看实盘检验改得管不管用</span>
         </div>
       </div>
-      <div class="fc-segmented" role="tablist" aria-label="反馈闭环周期切换">
-        <button type="button" role="tab" class="fc-seg-btn active" id="tab-fb-5" aria-selected="true" onclick="setFeedbackHorizon('5')">5 日模型闭环</button>
-        <button type="button" role="tab" class="fc-seg-btn" id="tab-fb-20" aria-selected="false" onclick="setFeedbackHorizon('20')">20 日模型闭环</button>
+      <div class="fc-segmented" role="tablist" aria-label="自学习记录周期切换">
+        <button type="button" role="tab" class="fc-seg-btn active" id="tab-fb-5" aria-selected="true" onclick="setFeedbackHorizon('5')">5 日短线模型</button>
+        <button type="button" role="tab" class="fc-seg-btn" id="tab-fb-20" aria-selected="false" onclick="setFeedbackHorizon('20')">20 日波段模型</button>
       </div>
     </div>
     <div id="fc-fb-pane-5" class="fc-fb-pane">${renderFeedbackPaneInner(feedbackLoop[5])}</div>

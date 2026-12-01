@@ -1386,6 +1386,26 @@ ${baseCss}
   background: #b8860b;
   border-radius: 999px;
 }
+.fc-sc-honest {
+  margin-bottom: 12px;
+  padding: 11px 14px;
+  border-radius: 10px;
+  border: 0.5px solid var(--hairline);
+  border-left: 3.5px solid #94a3b8;
+  background: rgba(255, 255, 255, 0.78);
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--text-2);
+}
+.fc-sc-honest.good { border-left-color: #16a34a; background: rgba(240, 253, 244, 0.72); }
+.fc-sc-honest.caution { border-left-color: #d97706; background: rgba(255, 251, 235, 0.82); }
+.fc-sc-honest.warn { border-left-color: #dc2626; background: rgba(254, 242, 242, 0.78); }
+.fc-sc-honest-head {
+  font-size: 13px;
+  color: var(--text);
+  margin-bottom: 4px;
+}
+.fc-sc-honest-body strong { color: var(--text); font-weight: 600; }
 .fc-cal-metrics-4 {
   grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
   gap: 10px 14px;
@@ -2213,10 +2233,10 @@ ${baseCss}
         </div>
 
         <div class="fc-seg-group">
-          <button type="button" class="fc-toggle-chip active" id="btn-toggle-ma" onclick="toggleMa20()">MA20 均线</button>
-          <button type="button" class="fc-toggle-chip" id="btn-toggle-raw" onclick="toggleRawOverlay()">纠偏前原始线</button>
-          <button type="button" class="fc-toggle-chip" id="btn-toggle-prev" onclick="togglePrevDayOverlay()">昨日预测虚影</button>
-          <button type="button" class="fc-toggle-chip" id="btn-toggle-replay" onclick="toggleReplay()">叠加实盘复盘</button>
+          <button type="button" class="fc-toggle-chip active" id="btn-toggle-ma" onclick="toggleMa20()" title="显示或隐藏近 20 日均价线">MA20 均线</button>
+          <button type="button" class="fc-toggle-chip" id="btn-toggle-raw" onclick="toggleRawOverlay()" title="叠加「纠偏前原始预测线」（天蓝虚线），直观对比自动纠偏把走势修正了多少">纠偏前原始线</button>
+          <button type="button" class="fc-toggle-chip" id="btn-toggle-prev" onclick="togglePrevDayOverlay()" title="叠加「昨天同一时间段的预测虚线」（紫色虚线），一眼看出今天有没有变卦">昨日预测虚影</button>
+          <button type="button" class="fc-toggle-chip" id="btn-toggle-replay" onclick="toggleReplay()" title="历史日期可叠加事后真实走势，检验当时预测准不准">叠加实盘复盘</button>
         </div>
       </div>
 
@@ -2235,8 +2255,8 @@ ${baseCss}
             <span class="fc-leg"><span class="fc-swatch band" style="background:rgba(184,134,11,0.28)"></span>常见范围 (50%概率)</span>
             <span class="fc-leg"><span class="fc-swatch band" style="background:rgba(184,134,11,0.12);border:0.5px solid rgba(184,134,11,0.35)"></span>较大波动范围 (80%概率)</span>
             <span class="fc-leg"><span class="fc-swatch" style="border-top:2px dashed #64748b;background:none;height:0"></span><span id="leg-baseline-txt">平时平均基准</span></span>
-            <span class="fc-leg" id="leg-raw" style="display:none"><span class="fc-swatch" style="border-top:2px dashed #94a3b8;background:none;height:0"></span>纠偏前原始预测</span>
-            <span class="fc-leg" id="leg-prev" style="display:none"><span class="fc-swatch" style="border-top:2px dotted #6366f1;background:none;height:0"></span>昨日预测虚影</span>
+            <span class="fc-leg" id="leg-raw" style="display:none"><span class="fc-swatch" style="border-top:2px dashed #0284c7;background:none;height:0"></span>纠偏前原始预测</span>
+            <span class="fc-leg" id="leg-prev" style="display:none"><span class="fc-swatch" style="border-top:2px dotted #7c3aed;background:none;height:0"></span>昨日预测虚影</span>
             <span class="fc-leg" id="leg-replay" style="display:none"><span class="fc-swatch" style="background:#16a34a;height:3px"></span>事后真实走势</span>
           </div>
           <div id="fc-chart-meta-inline"></div>
@@ -3301,27 +3321,27 @@ ${baseCss}
         ? new Date(currentSyncMeta.lastSyncedAt).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Shanghai' })
         : '—';
       const sealStateText = al?.sealedToday
-        ? ('今日已不可篡改封板 (' + escHtml(al.latestSeal?.sealType === 'daily_ai_seal' ? 'AI日报封板' : al.latestSeal?.sealType === 'daily_close_seal' ? '收盘封板' : '手动封板') + ')')
-        : (al?.isLatestDate ? '盘中动态刷新 · 每 30 分钟同步（收盘后自动封板）' : ('历史视角 ' + escHtml(currentData.asOf) + ' · 严格零前视回放'));
+        ? ('今日已留底存证 (' + escHtml(al.latestSeal?.sealType === 'daily_ai_seal' ? 'AI日报留底' : al.latestSeal?.sealType === 'daily_close_seal' ? '收盘留底' : '手动存证') + ' · 锁死不可事后改写)')
+        : (al?.isLatestDate ? '盘中每 30 分钟自动更新（收盘自动留底存证，绝不事后改卷）' : ('历史回看 ' + escHtml(currentData.asOf) + ' · 严格按当时已知数据重算'));
 
       const diff = al?.activeDiff || null;
       const revCount = al?.revisionCountToday || 0;
       const hasSigRev = Boolean(diff && diff.significant);
       const revBtnLabel = hasSigRev
-        ? ('今日较昨日修正 ' + (diff.deltaP50Pct >= 0 ? '+' : '') + diff.deltaP50Pct.toFixed(2) + '% · ' + (revisionDrawerOpen ? '收起原因 ▴' : '查看原因 ▾'))
+        ? ('较昨日调整 ' + (diff.deltaP50Pct >= 0 ? '+' : '') + diff.deltaP50Pct.toFixed(2) + '% · ' + (revisionDrawerOpen ? '收起原因 ▴' : '看为啥变了 ▾'))
         : ('今日预测稳定 · ' + (revisionDrawerOpen ? '收起对比 ▴' : '对比昨日 ▾'));
 
       let drawerHtml = '';
       if (revisionDrawerOpen && diff) {
-        const dirNote = diff.directionFlipped ? ' · 方向翻转' : '';
+        const dirNote = diff.directionFlipped ? ' · 涨跌方向翻转' : '';
         const reasonsHtml = (diff.reasons && diff.reasons.length)
           ? diff.reasons.map(r => '<li><strong>' + escHtml(r.label) + '</strong>' + escHtml(r.detail) + '</li>').join('')
-          : '<li><strong>常规日频滚动</strong>当日价格与波动率变化平缓，5 日主预测 P50 保持稳定。</li>';
+          : '<li><strong>行情平稳滚动</strong>当日价格与波动率没有大变化，5 日主预测保持稳定。</li>';
         drawerHtml = '<div class="fc-cadence-drawer">' +
           '<div class="fc-cadence-diff-line">' +
             '5 日主预测对比（' + escHtml(diff.comparedToAsOf) + ' → ' + escHtml(currentData.asOf) + '）：' +
             fmtPct(diff.prevP50Pct) + ' → ' + fmtPct(diff.currP50Pct) +
-            '（Δ ' + fmtPct(diff.deltaP50Pct) + ' · 带宽变化 ' + (diff.bandWidthChangePct >= 0 ? '+' : '') + diff.bandWidthChangePct + '%' + dirNote + '）' +
+            '（变动 ' + fmtPct(diff.deltaP50Pct) + ' · 波动带宽度变化 ' + (diff.bandWidthChangePct >= 0 ? '+' : '') + diff.bandWidthChangePct + '%' + dirNote + '）' +
           '</div>' +
           '<ul class="fc-cadence-reasons">' + reasonsHtml + '</ul>' +
         '</div>';
@@ -3330,16 +3350,16 @@ ${baseCss}
       bar.innerHTML =
         '<div class="fc-cadence-top">' +
           '<div class="fc-cadence-meta">' +
-            '<strong>瞬时一致 · 运行节拍</strong>' +
+            '<strong>今日预测状态</strong>' +
             '<span class="fc-cadence-sep" aria-hidden="true">·</span>' +
             '<span>' + sealStateText + '</span>' +
             '<span class="fc-cadence-sep" aria-hidden="true">·</span>' +
             '<span>最近同步 ' + escHtml(syncTs) + '</span>' +
-            (revCount > 0 ? '<span class="fc-cadence-sep" aria-hidden="true">·</span><span>显著修正 ' + revCount + ' 次</span>' : '') +
+            (revCount > 0 ? '<span class="fc-cadence-sep" aria-hidden="true">·</span><span>今日大幅修正 ' + revCount + ' 次</span>' : '') +
           '</div>' +
           '<div class="fc-cadence-actions">' +
             (!isLT && diff ? '<button type="button" class="fc-cadence-btn ' + (hasSigRev ? 'warn' : '') + '" id="btn-toggle-rev-drawer" aria-expanded="' + (revisionDrawerOpen ? 'true' : 'false') + '" onclick="toggleRevisionDrawer()">' + escHtml(revBtnLabel) + '</button>' : '') +
-            '<button type="button" class="fc-cadence-btn" id="btn-seal-now" onclick="sealForecastNow()">' + (al?.sealedToday ? '追加手动封板' : '立即封板快照') + '</button>' +
+            '<button type="button" class="fc-cadence-btn" id="btn-seal-now" onclick="sealForecastNow()" title="把此刻预测永久写入本地只增不改账本，到期后自动与真实收盘核对">' + (al?.sealedToday ? '再存一份快照' : '手动存证快照') + '</button>' +
           '</div>' +
         '</div>' +
         drawerHtml;
@@ -3666,27 +3686,32 @@ ${baseCss}
         out += '<polyline fill="none" stroke="rgba(184,134,11,0.45)" stroke-width="1" stroke-dasharray="3 3" points="' + linePts('p10') + '"/>';
         out += '<polyline fill="none" stroke="#64748b" stroke-width="1.3" stroke-dasharray="5 4" opacity="0.8" points="' + linePts('baselineP50') + '"/>';
 
-        // v2.9 可选叠加：纠偏前原始预测线（P50 + P10/P90 细灰虚线）
+        // v2.9 可选叠加：纠偏前原始预测线（鲜明天蓝虚线，与灰色的平时平均基准一眼区分）
         if (rawPts.length > 0) {
           const rawLinePts = (key) => [[pivotX, toY(spotYVal)]]
             .concat(rawPts.map((p, i) => [toX(pivotIdx + 1 + i), toY(pickSeriesVal(p, key))]))
             .map(xy => xy[0].toFixed(1) + ',' + xy[1].toFixed(1)).join(' ');
-          out += '<polyline data-series="raw-p90" fill="none" stroke="#94a3b8" stroke-width="1" stroke-dasharray="2 3" opacity="0.65" points="' + rawLinePts('p90') + '"/>';
-          out += '<polyline data-series="raw-p10" fill="none" stroke="#94a3b8" stroke-width="1" stroke-dasharray="2 3" opacity="0.65" points="' + rawLinePts('p10') + '"/>';
-          out += '<polyline data-series="raw-p50" fill="none" stroke="#64748b" stroke-width="1.8" stroke-dasharray="4 3" opacity="0.88" points="' + rawLinePts('p50') + '"/>';
+          out += '<polyline data-series="raw-p90" fill="none" stroke="#38bdf8" stroke-width="1.1" stroke-dasharray="2 3" opacity="0.58" points="' + rawLinePts('p90') + '"/>';
+          out += '<polyline data-series="raw-p10" fill="none" stroke="#38bdf8" stroke-width="1.1" stroke-dasharray="2 3" opacity="0.58" points="' + rawLinePts('p10') + '"/>';
+          out += '<polyline data-series="raw-p50" fill="none" stroke="#0284c7" stroke-width="2.1" stroke-dasharray="5 3" opacity="0.92" points="' + rawLinePts('p50') + '"/>';
         }
 
-        // v2.9 可选叠加：昨日预测虚影（从前一日收盘起点延伸至同未来日）
+        // v2.9 可选叠加：昨日预测虚影（鲜明紫罗兰虚线 + 空心圆点，从前一日收盘起点延伸至同未来日）
         if (prevPts.length > 0 && pivotIdx >= 1) {
           const prevStartX = toX(pivotIdx - 1);
           const prevStartY = toY(pickHistVal(hist[pivotIdx - 1]));
-          const prevCoords = [[prevStartX, prevStartY]].concat(
+          const prevXY = [[prevStartX, prevStartY]].concat(
             prevPts.slice(0, Math.min(prevPts.length, futN + 1)).map((pp, i) => [
               toX(pivotIdx + i),
               toY(pickPrevVal(pp)),
             ]),
-          ).map(xy => xy[0].toFixed(1) + ',' + xy[1].toFixed(1)).join(' ');
-          out += '<polyline data-series="prev-day" fill="none" stroke="#6366f1" stroke-width="1.9" stroke-dasharray="2 3" opacity="0.85" points="' + prevCoords + '"/>';
+          );
+          const prevCoords = prevXY.map(xy => xy[0].toFixed(1) + ',' + xy[1].toFixed(1)).join(' ');
+          out += '<polyline data-series="prev-day" fill="none" stroke="#7c3aed" stroke-width="2.1" stroke-dasharray="3 3" opacity="0.92" points="' + prevCoords + '"/>';
+          for (let k = 1; k < prevXY.length; k++) {
+            if (prevXY.length > 10 && k % 4 !== 0 && k !== prevXY.length - 1) continue;
+            out += '<circle cx="' + prevXY[k][0].toFixed(1) + '" cy="' + prevXY[k][1].toFixed(1) + '" r="2.6" fill="#ffffff" stroke="#7c3aed" stroke-width="1.5"/>';
+          }
         }
 
         out += '<polyline fill="none" stroke="#b8860b" stroke-width="2.8" stroke-linejoin="round" points="' + linePts('p50') + '"/>';
@@ -3821,13 +3846,24 @@ ${baseCss}
         });
       }
       const replayByH = new Map(replay.map(r => [r.h, r]));
+      const rawByH = new Map(rawPts.map(rp => [rp.h, rp]));
       for (let i = 0; i < pts.length; i++) {
+        // prevPts[0] 对应今日 T+0，prevPts[i + 1] 对应未来第 i+1 交易日
+        const matchedPrev = prevPts.length > i + 1 ? prevPts[i + 1] : null;
         hoverPoints.push({
           kind: 'forecast',
           isLT,
           x: toX(pivotIdx + 1 + i),
           y: toY(pickSeriesVal(pts[i], 'p50')),
           data: pts[i],
+          rawData: rawByH.get(pts[i].h) || null,
+          prevData: matchedPrev ? {
+            val: pickPrevVal(matchedPrev),
+            usd: matchedPrev.usdP50 != null ? matchedPrev.usdP50 : (prevOv.spotUsd * (1 + matchedPrev.p50 / 100)),
+            cny: matchedPrev.cnyP50 != null ? matchedPrev.cnyP50 : (prevOv.spotCny * (1 + matchedPrev.p50 / 100)),
+            pct: pickPrevVal(matchedPrev),
+            asOfDate: prevOv.asOfDate,
+          } : null,
           replay: replayByH.get(pts[i].h) || null,
         });
       }
@@ -3888,6 +3924,19 @@ ${baseCss}
           html +=
             '<div class="fc-tooltip-row"><span>常见范围 (50%概率)</span><strong>' + fmtVal(p.usd.p25, p.cny.p25, p.p25, true) + ' ～ ' + fmtVal(p.usd.p75, p.cny.p75, p.p75, true) + '</strong></div>' +
             '<div class="fc-tooltip-row"><span>较大波动 (80%概率)</span><strong>' + fmtVal(p.usd.p10, p.cny.p10, p.p10, true) + ' ～ ' + fmtVal(p.usd.p90, p.cny.p90, p.p90, true) + '</strong></div>';
+          if (best.rawData) {
+            const rp = best.rawData;
+            html += '<div class="fc-tooltip-row" style="border-top:0.5px solid var(--hairline);padding-top:4px;margin-top:5px"><span>纠偏前原始预测</span><strong style="color:#0284c7">' + fmtVal(rp.usd.p50, rp.cny.p50, rp.p50, false) + ' (' + fmtPct(rp.p50) + ')</strong></div>';
+          }
+          if (best.prevData) {
+            const pd = best.prevData;
+            const pdStr = currentUnit === 'usd'
+              ? ('$' + Number(pd.usd).toFixed(1))
+              : currentUnit === 'cny'
+                ? ('¥' + Number(pd.cny).toFixed(2) + '/g')
+                : fmtPct(pd.pct);
+            html += '<div class="fc-tooltip-row"><span>昨日(' + escHtml((pd.asOfDate || '').slice(5)) + ')预测</span><strong style="color:#7c3aed">' + pdStr + '</strong></div>';
+          }
           if (best.replay) {
             const r = best.replay;
             html += '<div class="fc-tooltip-row" style="border-top:0.5px solid var(--hairline);padding-top:4px;margin-top:5px"><span>事后实盘 (' + escHtml(best.isLT ? r.date : r.date.slice(5)) + ')</span><strong class="tone-bull">' + fmtVal(r.usd, r.cny, r.pct, false) + ' (' + fmtPct(r.pct) + ')</strong></div>';

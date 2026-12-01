@@ -663,18 +663,18 @@ export function buildTargetDateRevisionTrail(params: {
 /** 计算：相对「永远看涨」基准的超额方向胜率、修正改善率、以及纸面无杠杆控仓最大回撤对照 */
 export function computeFourDimMetrics(
   samples: QuantileForecastSample[],
-  rawSamples: ProbFanSample[],
+  rawSamples: QuantileForecastSample[],
   horizonDays: number,
 ): EnhancedHorizonMetrics {
   const calibration = evaluateProbFanCalibration(samples, horizonDays);
   const rawCalibration = evaluateProbFanCalibration(rawSamples, horizonDays);
 
-  // 1) vs 「永远看涨」基准
+  // 1) vs 「永远看涨」基准（与 evaluateProbFanCalibration 严格同口径：|p50|>=0.2% 且 |actual|>=0.1%，确保模型胜率 - 永远看涨 = 超额胜率分毫不差）
   let dirTotal = 0;
   let modelHits = 0;
   let bullHits = 0;
   for (const s of samples) {
-    if (Math.abs(s.p50) < 0.25 || Math.abs(s.actualPct) < 0.1) continue;
+    if (Math.abs(s.p50) < 0.2 || Math.abs(s.actualPct) < 0.1) continue;
     dirTotal++;
     if ((s.p50 > 0 && s.actualPct > 0) || (s.p50 < 0 && s.actualPct < 0)) modelHits++;
     if (s.actualPct > 0) bullHits++;
@@ -731,7 +731,7 @@ export function computeFourDimMetrics(
 
   // 3) 经济有效性（无杠杆纸面控仓跟随 vs 始终满仓持有，按不重叠步长避免重复复利）
   const stepStride = Math.max(1, Math.round(horizonDays / (horizonDays <= 5 ? 2 : 3)));
-  const nonOverlap: ProbFanSample[] = [];
+  const nonOverlap: QuantileForecastSample[] = [];
   for (let i = 0; i < samples.length; i += stepStride) {
     nonOverlap.push(samples[i]);
   }
@@ -826,10 +826,10 @@ export function evaluateSealedLedgerScorecard(
   }
   const canonical = [...bestByDate.values()].sort((a, b) => a.asOfDate.localeCompare(b.asOfDate));
 
-  const samples5d: ProbFanSample[] = [];
-  const rawSamples5d: ProbFanSample[] = [];
-  const samples20d: ProbFanSample[] = [];
-  const rawSamples20d: ProbFanSample[] = [];
+  const samples5d: QuantileForecastSample[] = [];
+  const rawSamples5d: QuantileForecastSample[] = [];
+  const samples20d: QuantileForecastSample[] = [];
+  const rawSamples20d: QuantileForecastSample[] = [];
   const recentRows: SealedReconciliationRow[] = [];
 
   for (const snap of canonical) {
@@ -838,7 +838,7 @@ export function evaluateSealedLedgerScorecard(
     const baseClose = records[idx].londonClose;
     if (!Number.isFinite(baseClose) || baseClose <= 0) continue;
 
-    const evalHorizon = (hKey: '5' | '20', hDays: number, targetArr: ProbFanSample[], rawArr: ProbFanSample[]) => {
+    const evalHorizon = (hKey: '5' | '20', hDays: number, targetArr: QuantileForecastSample[], rawArr: QuantileForecastSample[]) => {
       const h = snap.horizons?.[hKey];
       if (!h?.calibrated) return;
       const futIdx = idx + hDays;

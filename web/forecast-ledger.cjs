@@ -423,9 +423,11 @@ function buildTargetDateRevisionTrail(params) {
         ? `过去 ${entries.length} 个交易日对该目标日持续跟踪，待 ${targetDate} 收盘后自动检验修正收敛性`
         : '已记录首次预测点位，次日起将连续追踪对该目标日的历次修正';
     let actualRetFromFirstPct = null;
-    if (actual && entries.length >= 1 && entries[0].p50Usd != null && entries[entries.length - 1].p50Usd != null) {
-        const firstErr = Math.abs(actual.usd - entries[0].p50Usd);
-        const lastErr = Math.abs(actual.usd - entries[entries.length - 1].p50Usd);
+    const firstP50Usd = entries.length >= 1 ? entries[0].p50Usd : null;
+    const lastP50Usd = entries.length >= 1 ? entries[entries.length - 1].p50Usd : null;
+    if (actual && firstP50Usd != null && lastP50Usd != null) {
+        const firstErr = Math.abs(actual.usd - firstP50Usd);
+        const lastErr = Math.abs(actual.usd - lastP50Usd);
         if (entries.length >= 2) {
             converged = lastErr <= firstErr;
             convergenceSummary = converged
@@ -435,7 +437,7 @@ function buildTargetDateRevisionTrail(params) {
         else {
             convergenceSummary = `已到期核销（实盘 $${actual.usd.toFixed(1)}，预测偏差 $${firstErr.toFixed(1)}）`;
         }
-        const baseUsd = entries[0].p50Usd / (1 + entries[0].p50Pct / 100);
+        const baseUsd = firstP50Usd / (1 + entries[0].p50Pct / 100);
         if (baseUsd > 0) {
             actualRetFromFirstPct = round(((actual.usd - baseUsd) / baseUsd) * 100, 2);
         }
@@ -455,12 +457,12 @@ function buildTargetDateRevisionTrail(params) {
 function computeFourDimMetrics(samples, rawSamples, horizonDays) {
     const calibration = (0, prob_calibration_js_1.evaluateProbFanCalibration)(samples, horizonDays);
     const rawCalibration = (0, prob_calibration_js_1.evaluateProbFanCalibration)(rawSamples, horizonDays);
-    // 1) vs 「永远看涨」基准
+    // 1) vs 「永远看涨」基准（与 evaluateProbFanCalibration 严格同口径：|p50|>=0.2% 且 |actual|>=0.1%，确保模型胜率 - 永远看涨 = 超额胜率分毫不差）
     let dirTotal = 0;
     let modelHits = 0;
     let bullHits = 0;
     for (const s of samples) {
-        if (Math.abs(s.p50) < 0.25 || Math.abs(s.actualPct) < 0.1)
+        if (Math.abs(s.p50) < 0.2 || Math.abs(s.actualPct) < 0.1)
             continue;
         dirTotal++;
         if ((s.p50 > 0 && s.actualPct > 0) || (s.p50 < 0 && s.actualPct < 0))

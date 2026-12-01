@@ -338,20 +338,74 @@ describe('GoldRush v2.9 — 4D Scorecard & Sealed Ledger Evaluation', () => {
       { date: '2026-01-06', p10: -2, p25: -1, p50: 1.0, p75: 2.0, p90: 3.0, actualPct: 0.9 },
       { date: '2026-01-07', p10: -2, p25: -1, p50: -1.2, p75: 0.2, p90: 1.5, actualPct: -1.0 },
     ];
-    // Calibrated samples closer to actualPct on 6 out of 7 days
-    const calSamples: ProbFanSample[] = rawSamples.map((r, i) => ({
+    // Calibrated samples closer to actualPct on 6 out of 7 days (includes an edge sample at p50=0.22% to lock 0.2% alignment)
+    const calSamples: QuantileForecastSample[] = rawSamples.map((r, i) => ({
       ...r,
-      p50: i === 1 ? -0.8 : Number((r.actualPct * 0.85).toFixed(2)),
+      p50: i === 1 ? -0.8 : i === 5 ? 0.22 : Number((r.actualPct * 0.85).toFixed(2)),
     }));
 
     const metrics = computeFourDimMetrics(calSamples, rawSamples, 5);
+    expect(metrics.alwaysBullish.totalDirectional).toBe(metrics.calibration.directionTotal);
+    expect(metrics.alwaysBullish.modelHitRatePct).toBe(metrics.calibration.directionHitRatePct);
     expect(metrics.alwaysBullish.modelHitRatePct).toBe(100);
     expect(metrics.alwaysBullish.alwaysBullishHitRatePct).toBeCloseTo(42.9, 1);
-    expect(metrics.alwaysBullish.excessHitRatePct).toBeGreaterThan(50);
+    expect(metrics.alwaysBullish.excessHitRatePct).toBeCloseTo(
+      (metrics.alwaysBullish.modelHitRatePct ?? 0) - (metrics.alwaysBullish.alwaysBullishHitRatePct ?? 0),
+      1,
+    );
     expect(metrics.revisionSkill.improvementRatePct).toBeGreaterThan(80);
     expect(metrics.economic.sampleCount).toBeGreaterThanOrEqual(3);
     expect(metrics.economic.paperMaxDdPct).not.toBeNull();
     expect(metrics.economic.buyHoldMaxDdPct).not.toBeNull();
+  });
+
+  it('never labels high-coverage mixed shifts as over-breach and never marks sharp CRPS degradation as improved', () => {
+    const pts: ReplayCalibrationPoint[] = [];
+    let d = '2026-04-01';
+    for (let i = 0; i < 16; i++) {
+      const maturedDate = addTradingDays(d, 5);
+      const afterShift = i >= 10;
+      // Before i=10: coverage is 90% (only 1 lower breach at i=5), CRPS ~ 1.0%
+      // At i=10: mixed shift lowerBandScale 1.14 -> 1.10, upperBandScale 0.95 -> 1.05
+      // After i=10: lower breach drops to 0% (100% coverage), BUT actual swings wildly so CRPS jumps +1.2%+
+      const actualPct = !afterShift
+        ? (i === 5 ? -2.8 : 0.4)
+        : (i % 2 === 0 ? 4.8 : -4.2);
+      pts.push({
+        date: d,
+        maturedDate,
+        horizonDays: 5,
+        regimeTag: 'balanced_neutral',
+        regimeLabel: '均衡震荡',
+        raw: { p10: -2.0, p25: -1.0, p50: 0.1, p75: 1.0, p90: 2.0 },
+        calibrated: afterShift
+          ? { p10: -5.5, p25: -2.5, p50: 0.1, p75: 2.5, p90: 5.5 }
+          : { p10: -2.2, p25: -1.0, p50: 0.1, p75: 1.0, p90: 2.2 },
+        actualPct,
+        autoCalibration: {
+          applied: true,
+          biasShiftPct: 0,
+          bandScale: afterShift ? 1.08 : 1.05,
+          lowerBandScale: afterShift ? 1.10 : 1.14,
+          upperBandScale: afterShift ? 1.05 : 0.95,
+          baselineBlendWeight: 0,
+          regimeAware: false,
+        },
+      });
+      d = addTradingDays(d, 2);
+    }
+
+    const fb = buildFeedbackLoopSummary({
+      history: pts,
+      horizonDays: 5,
+      maxAsOfDate: pts[pts.length - 1].maturedDate,
+    });
+    const shiftEv = fb.events.find(e => e.category === 'conformal_shift');
+    expect(shiftEv).toBeDefined();
+    expect(shiftEv?.categoryLabel).toBe('上下安全垫不对称微调');
+    expect(shiftEv?.triggerSummary).not.toContain('越界偏多');
+    expect(shiftEv?.followupStatus).not.toBe('improved');
+    expect(shiftEv?.followupLabel).toBe('兜住急跌 · 误差放大');
   });
 
   it('evaluates sealed ledger scorecard with readyForPrimary threshold at 10 and sealType priority', () => {
@@ -536,14 +590,29 @@ describe('GoldRush v2.9 — Real Dataset End-to-End Integration', () => {
     expect(scorecard.feedbackLoop['5']).toBeDefined();
     expect(scorecard.feedbackLoop['20']).toBeDefined();
 
+    expect(scorecard.replayFourDim5d.alwaysBullish.totalDirectional).toBe(
+      scorecard.replayFourDim5d.calibration.directionTotal,
+    );
+    expect(scorecard.replayFourDim5d.alwaysBullish.modelHitRatePct).toBe(
+      scorecard.replayFourDim5d.calibration.directionHitRatePct,
+    );
+    expect(scorecard.replayFourDim20d.alwaysBullish.totalDirectional).toBe(
+      scorecard.replayFourDim20d.calibration.directionTotal,
+    );
+
     const scHtml = renderForecastScorecardHtml(scorecard);
     expect(scHtml).toContain('tab-sc-sealed');
     expect(scHtml).toContain('tab-sc-replay');
     expect(scHtml).toContain('fc-recon-details');
+    expect(scHtml).toContain('直白体检：');
+    expect(scHtml).toContain('1. 猜涨跌准不准');
+    expect(scHtml).toContain('2. 预测区间兜不兜得住');
 
     const fbHtml = renderFeedbackLoopHtml(scorecard.feedbackLoop);
     expect(fbHtml).toContain('fc-feedback-panel');
+    expect(fbHtml).toContain('猜偏了怎么改？');
     expect(fbHtml).toContain('tab-fb-5');
     expect(fbHtml).toContain('tab-fb-20');
+    expect(fbHtml).not.toMatch(/越界偏多[^<]*覆盖\s*(8\d|9\d|100)%/);
   }, 20000);
 });

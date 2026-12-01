@@ -173,8 +173,8 @@ describe('forecast-reflection & asymmetric conformal calibration', () => {
     expect(sc).not.toBeNull();
     expect(sc.regimeAware5d).toBeGreaterThan(0);
     const html = renderForecastScorecardHtml(sc, []);
-    expect(html).toContain('下/上越界');
-    expect(html).toContain('分体制纠偏');
+    expect(html).toContain('跌穿下沿');
+    expect(html).toContain('分环境纠偏');
 
     // Verify bit-exact truncation invariance on selfReflection
     const cutoffIdx = records.length - 15;
