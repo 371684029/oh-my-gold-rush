@@ -394,6 +394,9 @@ function auditNewsVeracity(items, market, nowMs = Date.now()) {
             const detectedSurprise = orig.surpriseZscore == null
                 ? (0, macro_surprise_js_1.extractMacroSurpriseFromText)(`${orig.headline} ${orig.snippet || ''}`)
                 : null;
+            if (detectedSurprise) {
+                a.reasons.push(`日历预期差：${detectedSurprise.summary}`);
+            }
             const effZ = orig.surpriseZscore ?? detectedSurprise?.goldSurpriseZ ?? null;
             const effDir = (detectedSurprise && detectedSurprise.isSignificant && detectedSurprise.goldDirection !== 'neutral')
                 ? detectedSurprise.goldDirection

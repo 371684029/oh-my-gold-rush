@@ -162,11 +162,11 @@ describe('web/market-sync (5-year persistence, COALESCE protection & Git snapsho
       if (i > 0) expect(r.date > rows[i - 1]!.date).toBe(true);
     }
 
-    // 最近一天应含宏观与 CFTC 数据
+    // 最近一天应含宏观数据，近 5 个交易日内应含 CFTC 周度持仓数据（节假日/瞬时超时不编造当日值）
     const latest = rows[rows.length - 1]!;
     expect(latest.tips).not.toBeUndefined();
     expect(latest.us10y).not.toBeUndefined();
     expect(latest.dxy).not.toBeUndefined();
-    expect(latest.cftcPct).not.toBeUndefined();
+    expect(rows.slice(-5).some(r => r.cftcPct !== undefined)).toBe(true);
   });
 });

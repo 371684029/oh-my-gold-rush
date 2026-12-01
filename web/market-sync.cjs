@@ -7,6 +7,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const Database = require('better-sqlite3');
 const { getGlobalCircuitBreaker } = require('./source-circuit-breaker.cjs');
+const { runWithControlledConcurrency } = require('./fetch-concurrency.cjs');
 
 const USER_AGENT = 'GoldRush/2.6 (gold research engine)';
 const SNAPSHOT_DIR_REL = 'market-data';
@@ -938,7 +939,8 @@ async function syncMarketData(opts = {}) {
       const sinceDate = yearsAgoDate(5);
       const today = todayShanghaiDate();
 
-      // 并发拉取所有白名单外部源（v2.4 新增 ^GVZ / ^VIX / FEDFUNDS / DGS2 支撑八维体系）
+      // V28-06: 受控只读外部源拉取（默认严格串行 concurrency=1；环境变量 GOLDRUSH_FETCH_CONCURRENCY=2 可开 2 并发；熔断器跳闸自动退回串行）
+      const cb = getGlobalCircuitBreaker();
       const [
         goldMap,
         dxyMap,
@@ -958,26 +960,29 @@ async function syncMarketData(opts = {}) {
         sinaUsdcny,
         sinaEtf518880,
         cftcWeekly,
-      ] = await Promise.all([
-        fetchYahooDaily('GC=F', yahooRange),
-        fetchYahooDaily('DX-Y.NYB', yahooRange),
-        fetchYahooDaily('^TNX', yahooRange),
-        fetchYahooDaily('GLD', yahooRange),
-        fetchYahooDaily('CNY=X', yahooRange),
-        fetchYahooDaily('^GVZ', yahooRange),
-        fetchYahooDaily('^VIX', yahooRange),
-        fetchFredSeries('DFII10', mode === 'full' ? sinceDate : yearsAgoDate(1)),
-        fetchFredSeries('DGS10', mode === 'full' ? sinceDate : yearsAgoDate(1)),
-        fetchFredSeries('DTWEXBGS', mode === 'full' ? sinceDate : yearsAgoDate(1)),
-        fetchFredSeries('FEDFUNDS', mode === 'full' ? sinceDate : yearsAgoDate(1)),
-        fetchFredSeries('DGS2', mode === 'full' ? sinceDate : yearsAgoDate(1)),
-        fetchGoldApiSpot(),
-        fetchSinaLive('hf_GC'),
-        fetchSinaLive('gds_AU9999'),
-        fetchSinaLive('fx_susdcny'),
-        fetchSinaLive('sh518880'),
-        fetchCftcWeekly(mode === 'full' ? 260 : 60),
-      ]);
+      ] = await runWithControlledConcurrency([
+        () => fetchYahooDaily('GC=F', yahooRange),
+        () => fetchYahooDaily('DX-Y.NYB', yahooRange),
+        () => fetchYahooDaily('^TNX', yahooRange),
+        () => fetchYahooDaily('GLD', yahooRange),
+        () => fetchYahooDaily('CNY=X', yahooRange),
+        () => fetchYahooDaily('^GVZ', yahooRange),
+        () => fetchYahooDaily('^VIX', yahooRange),
+        () => fetchFredSeries('DFII10', mode === 'full' ? sinceDate : yearsAgoDate(1)),
+        () => fetchFredSeries('DGS10', mode === 'full' ? sinceDate : yearsAgoDate(1)),
+        () => fetchFredSeries('DTWEXBGS', mode === 'full' ? sinceDate : yearsAgoDate(1)),
+        () => fetchFredSeries('FEDFUNDS', mode === 'full' ? sinceDate : yearsAgoDate(1)),
+        () => fetchFredSeries('DGS2', mode === 'full' ? sinceDate : yearsAgoDate(1)),
+        () => fetchGoldApiSpot(),
+        () => fetchSinaLive('hf_GC'),
+        () => fetchSinaLive('gds_AU9999'),
+        () => fetchSinaLive('fx_susdcny'),
+        () => fetchSinaLive('sh518880'),
+        () => fetchCftcWeekly(mode === 'full' ? 260 : 60),
+      ], {
+        envValue: process.env.GOLDRUSH_FETCH_CONCURRENCY,
+        hasOpenCircuit: () => cb.getSnapshot().some(s => s.state === 'open'),
+      });
 
       // 以已有快照为底表（保留旧的上海金/CFTC 等列），按日期合并新抓取数据
       const byDate = new Map();
@@ -1199,7 +1204,7 @@ async function syncMarketData(opts = {}) {
 /**
  * 服务端启动自动对齐 + 定时增量刷新调度器（非阻塞，不影响首屏启动速度）
  */
-function startBackgroundSyncScheduler(docsDir, dbPath) {
+function startBackgroundSyncScheduler(docsDir, dbPath, onSynced = null) {
   try {
     ensureSqliteHydrated(docsDir, dbPath);
   } catch (err) {
@@ -1215,6 +1220,9 @@ function startBackgroundSyncScheduler(docsDir, dbPath) {
       const res = await syncMarketData({ docsDir, dbPath, mode: 'auto', force: true });
       if (res.ok && res.refreshed) {
         console.log(`[market-sync] ${res.message}`);
+        if (typeof onSynced === 'function') {
+          try { await onSynced(res); } catch { /* non-blocking */ }
+        }
       }
     }
   };

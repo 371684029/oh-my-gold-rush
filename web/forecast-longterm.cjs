@@ -20,6 +20,15 @@ const {
   assembleHorizonEightDimensions,
   DIMENSION_META,
 } = require('./eight-dimensions.cjs');
+const { buildPlainForecastExplanation } = require('./plain-forecast-explain.cjs');
+const {
+  estimateLongTermConformalCalibration,
+  applyAutoCalibrationToPath,
+  estimateUpProbFromQuantiles,
+} = require('./auto-calibration.cjs');
+
+const _ltEndpointCache = new Map();
+const LT_ENDPOINT_CACHE_LIMIT = 800;
 
 const CNY_BASIS_NOTE = '人民币路径已纳入历史 USD/CNY 汇率联动（不含 SGE 极端溢价突变风险）';
 
@@ -744,6 +753,129 @@ function buildScenariosAndTriggers(cfg, lastPt, cagr, curFeat, spotUsd, ma12, ma
   return { scenarios, invalidationTriggers };
 }
 
+/**
+ * V28-04 严格零前视长周期终点分位快速估算器（供 1Y/2Y 历史回放收集共形观测）：
+ * 仅使用 0..originIdx 历史月线与统计量，绝不触碰 originIdx 之后的任何数据。
+ */
+function computeLongTermRawEndpointQuantiles(pastRows, closes, feats, originIdx, cfg) {
+  const months = cfg.months;
+  const maxStart = originIdx - months;
+  if (maxStart < 18) return null;
+
+  const curFeat = feats[originIdx];
+  const sigma0 = curFeat.vol24m;
+  const muUsd = causalMeanLogReturn(closes, originIdx);
+  const featKeys = Object.keys(cfg.distWeights);
+
+  // 严格因果标准化统计（仅使用 0..originIdx）
+  const stats = {};
+  for (const k of featKeys) {
+    let sum = 0;
+    const count = originIdx + 1;
+    for (let i = 0; i <= originIdx; i++) sum += feats[i][k];
+    const m = sum / count;
+    let sq = 0;
+    for (let i = 0; i <= originIdx; i++) {
+      const d = feats[i][k] - m;
+      sq += d * d;
+    }
+    stats[k] = { m, s: Math.sqrt(sq / count) || 1 };
+  }
+
+  const startM = 12;
+  const sampleCount = maxStart - startM + 1;
+  if (sampleCount < 6) return null;
+
+  const endVals = new Array(sampleCount);
+  const rawWeights = new Array(sampleCount);
+  const idxs = new Array(sampleCount);
+  const order = new Array(sampleCount);
+  const hMu = months * muUsd;
+
+  for (let i = 0; i < sampleCount; i++) {
+    const m = startM + i;
+    const sigmaD = feats[m].vol24m;
+    const volScale = clamp(sigma0 / sigmaD, 0.70, 1.40);
+    const totalLogRet = (closes[m] > 0 && closes[m + months] > 0)
+      ? Math.log(closes[m + months] / closes[m])
+      : 0;
+    const scaledLog = clamp(hMu + volScale * (totalLogRet - hMu), -1.6, 1.8);
+    endVals[i] = (Math.exp(scaledLog) - 1) * 100;
+
+    let sqSum = 0;
+    let wSum = 0;
+    for (const k of featKeys) {
+      const w = cfg.distWeights[k] || 0;
+      if (w <= 0) continue;
+      const z0 = (curFeat[k] - stats[k].m) / stats[k].s;
+      const zd = (feats[m][k] - stats[k].m) / stats[k].s;
+      sqSum += w * (z0 - zd) * (z0 - zd);
+      wSum += w;
+    }
+    const dist2 = sqSum / (wSum || 1);
+    rawWeights[i] = Math.exp(-dist2 / 2.6);
+    idxs[i] = m;
+    order[i] = i;
+  }
+
+  order.sort((a, b) => rawWeights[b] - rawWeights[a]);
+  const overlapWindow = Math.min(months, 12);
+  const accepted = new Uint8Array(originIdx + 2);
+  const weights = new Array(sampleCount);
+  let sumW = 0;
+  let sumW2 = 0;
+
+  for (let o = 0; o < sampleCount; o++) {
+    const i = order[o];
+    const m = idxs[i];
+    let penalty = 1;
+    const lo = Math.max(0, m - overlapWindow + 1);
+    const hi = Math.min(originIdx, m + overlapWindow - 1);
+    for (let k = lo; k <= hi; k++) {
+      if (accepted[k]) {
+        const gap = Math.abs(m - k);
+        penalty *= 0.45 + 0.55 * (gap / overlapWindow);
+      }
+    }
+    accepted[m] = 1;
+    const w = rawWeights[i] * penalty;
+    weights[i] = w;
+    sumW += w;
+    sumW2 += w * w;
+  }
+
+  const effectiveSampleSize = sumW2 > 0 ? round((sumW * sumW) / sumW2, 1) : 0;
+  const shrinkageWeight = round(SHRINKAGE_K_LONG / (effectiveSampleSize + SHRINKAGE_K_LONG), 2);
+  const mixedWeights = mixSampleWeights(weights, shrinkageWeight);
+  const QUANT_LIST = [0.10, 0.25, 0.50, 0.75, 0.90];
+  let [p10, p25, p50, p75, p90] = weightedQuantilesBatch(endVals, mixedWeights, QUANT_LIST);
+  p25 = Math.max(p10, p25);
+  p50 = Math.max(p25, p50);
+  p75 = Math.max(p50, p75);
+  p90 = Math.max(p75, p90);
+
+  return {
+    p10: round(p10, 2),
+    p25: round(p25, 2),
+    p50: round(p50, 2),
+    p75: round(p75, 2),
+    p90: round(p90, 2),
+  };
+}
+
+function getLongTermRawEndpointQuantiles(pastRows, closes, feats, originIdx, cfg) {
+  const key = `${cfg.key}|${pastRows[0].ym}|${pastRows[originIdx].ym}|${originIdx}|${Math.round(closes[originIdx] * 10)}`;
+  const cached = _ltEndpointCache.get(key);
+  if (cached !== undefined) return cached;
+  const computed = computeLongTermRawEndpointQuantiles(pastRows, closes, feats, originIdx, cfg);
+  if (_ltEndpointCache.size >= LT_ENDPOINT_CACHE_LIMIT) {
+    const firstKey = _ltEndpointCache.keys().next().value;
+    if (firstKey !== undefined) _ltEndpointCache.delete(firstKey);
+  }
+  _ltEndpointCache.set(key, computed);
+  return computed;
+}
+
 /** 构建单个长期视野（1y / 2y / 5y）的完整严格因果预测包（v2.4: F01/F02/F04/F12/F13） */
 function buildSingleLongTermHorizon(cfg, pastRows, futureRows, feats, spotUsd, spotCny, usdCny, dailyRec) {
   const asOfIdx = pastRows.length - 1;
@@ -1048,7 +1180,73 @@ function buildSingleLongTermHorizon(cfg, pastRows, futureRows, feats, spotUsd, s
     });
   }
 
-  const last = points[points.length - 1];
+  // V28-04: 1年 / 2年长周期 26 年月线严格因果滚动共形校准（5年独立期数过少，保持 55 年先验锚主导不强行缩放）
+  const rawLast = points[points.length - 1];
+  const rawSummary = {
+    endP50Pct: rawLast.p50,
+    endP10Pct: rawLast.p10,
+    endP25Pct: rawLast.p25,
+    endP75Pct: rawLast.p75,
+    endP90Pct: rawLast.p90,
+    endUsd: rawLast.usd,
+    endCny: rawLast.cny,
+  };
+
+  let autoCalibration = null;
+  let finalPoints = points;
+  let finalUpEndProb = upEndProb;
+  let finalMaxDdP50 = maxDdP50;
+  let finalMaxDdP90 = maxDdP90;
+
+  if (cfg.key === '1y' || cfg.key === '2y') {
+    const stepMonths = cfg.key === '1y' ? 6 : 12;
+    const ltObservations = [];
+    const maxOrigin = asOfIdx - months;
+    const minOrigin = Math.max(24, maxOrigin - 240);
+    const firstOrigin = Math.ceil(minOrigin / stepMonths) * stepMonths;
+    for (let originIdx = firstOrigin; originIdx <= maxOrigin; originIdx += stepMonths) {
+      const startP = closes[originIdx];
+      const endP = closes[originIdx + months];
+      if (!Number.isFinite(startP) || startP <= 0 || !Number.isFinite(endP) || endP <= 0) continue;
+      const ep = getLongTermRawEndpointQuantiles(pastRows, closes, feats, originIdx, cfg);
+      if (!ep) continue;
+      ltObservations.push({
+        date: pastRows[originIdx].ym,
+        p10: ep.p10,
+        p25: ep.p25,
+        p50: ep.p50,
+        p75: ep.p75,
+        p90: ep.p90,
+        actualPct: round(((endP - startP) / startP) * 100, 2),
+      });
+    }
+    autoCalibration = estimateLongTermConformalCalibration(ltObservations, months, {
+      stepMonths,
+      minEffectivePeriods: 6,
+    });
+    if (autoCalibration.applied) {
+      const scaledPts = applyAutoCalibrationToPath(points, autoCalibration, spotUsd, spotCny);
+      finalPoints = scaledPts.map((pt, idx) => ({
+        ...pt,
+        ym: points[idx].ym,
+        cagrP50: toCagrPct(pt.p50, pt.h / 12),
+      }));
+      const calLast = finalPoints[finalPoints.length - 1];
+      finalUpEndProb = estimateUpProbFromQuantiles({
+        p10: calLast.p10,
+        p25: calLast.p25,
+        p50: calLast.p50,
+        p75: calLast.p75,
+        p90: calLast.p90,
+      });
+      if (autoCalibration.bandScale > 1) {
+        finalMaxDdP50 = round(maxDdP50 * autoCalibration.bandScale, 1);
+        finalMaxDdP90 = round(maxDdP90 * autoCalibration.bandScale, 1);
+      }
+    }
+  }
+
+  const last = finalPoints[finalPoints.length - 1];
   const cagr = {
     p10: toCagrPct(last.p10, years),
     p25: toCagrPct(last.p25, years),
@@ -1087,6 +1285,36 @@ function buildSingleLongTermHorizon(cfg, pastRows, futureRows, feats, spotUsd, s
     });
   }
 
+  const topAnalogFirst = topAnalogs[0] || null;
+  const anchorExplain = `长期 ${cfg.shortLabel} 预测引入了 1971–2026 年 55 年跨牛熊抗通胀先验锚（长期实际年化约 +2.0%、当前折合名义约 +${realReturnAnchor.nominalCagrPct}%/年），防止把近几年单边牛市误当必然复刻。`;
+  const plainExplain = buildPlainForecastExplanation({
+    horizonKey: cfg.key,
+    isLongTerm: true,
+    spotUsd,
+    spotCny,
+    endP50Pct: last.p50,
+    endP25Pct: last.p25,
+    endP75Pct: last.p75,
+    endP10Pct: last.p10,
+    endP90Pct: last.p90,
+    endP50Usd: last.usd.p50,
+    endP50Cny: last.cny.p50,
+    upEndProb: finalUpEndProb,
+    maxDdP50: finalMaxDdP50,
+    maxDdP90: finalMaxDdP90,
+    tips: curFeat.tipsRaw ?? curFeat.tips,
+    dxy: curFeat.dxyRaw ?? curFeat.dxy,
+    cpiYoY: curFeat.cpiYoYRaw ?? curFeat.cpiYoY,
+    realGoldPct: curFeat.realGoldPct,
+    cftcPercentile: dailyRec?.cftcPercentile ?? null,
+    analogCount: sampleEntries.length,
+    topAnalogDate: topAnalogFirst?.date ?? null,
+    topAnalogRetPct: topAnalogFirst?.rawEndPct ?? null,
+    autoCalPlainSummary: autoCalibration
+      ? `${autoCalibration.plainSummary} 同时结合${anchorExplain}`
+      : anchorExplain,
+  });
+
   return {
     horizonData: {
       horizon: cfg.key,
@@ -1111,6 +1339,7 @@ function buildSingleLongTermHorizon(cfg, pastRows, futureRows, feats, spotUsd, s
         volUnit: '%/月',
         monthlySpan: `${pastRows[0].ym} ～ ${curRow.ym}（${pastRows.length} 个月 · 约 ${independentCycles} 个独立周期）`,
         method: 'macro_26y_demeaned_log_fhs_mixed_weights',
+        conformalCalibrated: Boolean(autoCalibration?.applied),
       },
       summary: {
         endP50Pct: last.p50,
@@ -1121,22 +1350,25 @@ function buildSingleLongTermHorizon(cfg, pastRows, futureRows, feats, spotUsd, s
         baselineEndP50Pct: last.baselineP50,
         endUsd: last.usd,
         endCny: last.cny,
+        rawSummary,
         cagr,
-        maxDdP50,
-        maxDdP90,
+        maxDdP50: finalMaxDdP50,
+        maxDdP90: finalMaxDdP90,
         maxUnderwaterP50,
         maxUnderwaterP90,
         cnyMaxDdP50,
         cnyMaxDdP90,
         cnyBasisNote: CNY_BASIS_NOTE,
-        upEndProb,
+        upEndProb: finalUpEndProb,
         beatCpiProb,
         realReturnAnchor,
       },
-      points,
+      autoCalibration,
+      points: finalPoints,
       structure,
       topAnalogs: topAnalogs.map(({ idx: _drop, ...rest }) => rest),
       actualReplay,
+      plainExplain,
       evidence: {
         factorAudit,
         scenarios,

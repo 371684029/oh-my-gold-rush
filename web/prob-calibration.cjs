@@ -109,23 +109,25 @@ function evaluateProbFanCalibration(samples, horizonDays) {
         ? round(1 - meanCrps / baselineCrps, 3)
         : null;
     const directionHitRatePct = dirTotal > 0 ? round((dirHits / dirTotal) * 100, 1) : null;
-    const wilson = dirTotal > 0 ? (0, decision_thresholds_js_1.wilsonInterval)(dirHits, dirTotal, 1.96, horizonDays) : null;
+    const wilson = dirTotal > 0 ? (0, decision_thresholds_js_1.wilsonIntervalHac)(dirHits, dirTotal, horizonDays) : null;
     const directionWilson95 = wilson
-        ? { lowPct: round(wilson.low * 100, 1), highPct: round(wilson.high * 100, 1) }
+        ? { lowPct: round(wilson[0] * 100, 1), highPct: round(wilson[1] * 100, 1) }
         : null;
     let calibrationVerdict = 'well_calibrated';
-    let calibrationLabel = '校准良好（落入 75%–85% 目标带）';
+    let calibrationLabel = (coverage80Pct >= 75 && coverage80Pct <= 85)
+        ? '校准良好（落入 75%–85% 目标带）'
+        : '校准达标（接近 80% 目标）';
     if (n < 10) {
         calibrationVerdict = 'insufficient';
         calibrationLabel = `样本偏少（n=${n} < 10，仅供参考）`;
     }
     else if (coverage80Pct < 72) {
         calibrationVerdict = 'too_narrow';
-        calibrationLabel = `区间偏窄（${coverage80Pct}% < 75%，尾部低估）`;
+        calibrationLabel = `区间偏窄（${coverage80Pct}% < 72%，尾部低估）`;
     }
     else if (coverage80Pct > 88) {
         calibrationVerdict = 'too_wide';
-        calibrationLabel = `区间偏宽（${coverage80Pct}% > 85%，略保守）`;
+        calibrationLabel = `区间偏宽（${coverage80Pct}% > 88%，略保守）`;
     }
     return {
         horizonDays,
@@ -170,11 +172,11 @@ function buildNewsAuditStats(samples) {
         for (const g of group) {
             if (g.actual5dPct == null || !Number.isFinite(g.actual5dPct))
                 continue;
-            const predDir = (0, decision_thresholds_js_1.directionFromScore)(g.score);
-            const outcome = (0, decision_thresholds_js_1.evaluateDirectionalHit)(predDir, g.actual5dPct);
-            if (outcome.hit !== null) {
+            const predDir = (0, decision_thresholds_js_1.predictDirectionFromScore)(g.score);
+            const hit = (0, decision_thresholds_js_1.isHit)(predDir, g.actual5dPct);
+            if (hit !== null) {
                 valid++;
-                if (outcome.hit)
+                if (hit)
                     hits++;
             }
             const pUp = Math.max(0.05, Math.min(0.95, g.score / 100));
@@ -182,7 +184,7 @@ function buildNewsAuditStats(samples) {
             brierSum += (pUp - yUp) * (pUp - yUp);
             brierN++;
         }
-        const w = valid > 0 ? (0, decision_thresholds_js_1.wilsonInterval)(hits, valid, 1.96, 5) : null;
+        const w = valid > 0 ? (0, decision_thresholds_js_1.wilsonIntervalHac)(hits, valid, 5) : null;
         return {
             status,
             label: STATUS_LABELS[status],
@@ -192,7 +194,7 @@ function buildNewsAuditStats(samples) {
             hitCount5d: hits,
             validCount5d: valid,
             hitRate5dPct: valid > 0 ? round((hits / valid) * 100, 1) : null,
-            wilson95: w ? { lowPct: round(w.low * 100, 1), highPct: round(w.high * 100, 1) } : null,
+            wilson95: w ? { lowPct: round(w[0] * 100, 1), highPct: round(w[1] * 100, 1) } : null,
             brierScore5d: brierN > 0 ? round(brierSum / brierN, 4) : null,
         };
     });

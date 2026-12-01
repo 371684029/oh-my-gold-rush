@@ -28,8 +28,16 @@ export const SYNC_TARGETS = [
   { src: 'src/utils/macro-surprise.ts',      dest: 'web/macro-surprise.cjs' },
   { src: 'src/utils/regime-kernel.ts',       dest: 'web/regime-kernel.cjs' },
   { src: 'src/utils/prob-calibration.ts',    dest: 'web/prob-calibration.cjs' },
+  { src: 'src/utils/auto-calibration.ts',    dest: 'web/auto-calibration.cjs' },
+  { src: 'src/utils/plain-forecast-explain.ts', dest: 'web/plain-forecast-explain.cjs' },
   { src: 'src/utils/news-veracity.ts',       dest: 'web/news-veracity.cjs' },
   { src: 'src/utils/eight-dimensions.ts',    dest: 'web/eight-dimensions-core.cjs' },
+  { src: 'src/utils/calibration-drift.ts',   dest: 'web/calibration-drift.cjs' },
+  { src: 'src/utils/report-plain-digest.ts', dest: 'web/report-plain-digest.cjs' },
+  { src: 'src/utils/fetch-concurrency.ts',   dest: 'web/fetch-concurrency.cjs' },
+  { src: 'src/utils/forecast-reflection.ts', dest: 'web/forecast-reflection.cjs' },
+  { src: 'src/utils/forecast-ledger.ts',     dest: 'web/forecast-ledger.cjs' },
+  { src: 'src/utils/feedback-ledger.ts',     dest: 'web/feedback-ledger.cjs' },
 ];
 
 export function transpileTsToWebCjs(sourceCode, srcRelPath) {

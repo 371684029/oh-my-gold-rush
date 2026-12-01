@@ -17,6 +17,7 @@ import { pathCommand } from './commands/path.js';
 import { flowCommand } from './commands/flow.js';
 import { dashboardCommand } from './commands/dashboard.js';
 import { syncMarketCommand } from './commands/sync-market.js';
+import { forecastCommand } from './commands/forecast.js';
 import { closeDb } from './db/index.js';
 import { loadConfig } from './utils/config.js';
 
@@ -289,6 +290,29 @@ program
     try {
       const code = await syncMarketCommand({
         full: opts.full ?? false,
+        json: opts.json ?? false,
+      });
+      if (code !== 0) process.exit(code);
+    } finally {
+      closeDb();
+    }
+  });
+
+program
+  .command('forecast')
+  .description('走势预测不可篡改封板与双轨对账反馈审计（v2.9）')
+  .option('--seal', '将指定日期或最新交易日预测不可篡改封板写入账本')
+  .option('--type <type>', '封板类型: ai | close | manual', 'manual')
+  .option('--date <YYYY-MM-DD>', '指定封板基准日（默认最新交易日）')
+  .option('--audit', '输出双轨对账成绩单、修正改善率与反馈闭环验真摘要')
+  .option('--json', 'JSON 格式输出')
+  .action(async (opts) => {
+    try {
+      const code = await forecastCommand({
+        seal: opts.seal ?? false,
+        audit: opts.audit ?? (!opts.seal),
+        type: opts.type,
+        date: opts.date,
         json: opts.json ?? false,
       });
       if (code !== 0) process.exit(code);

@@ -10,9 +10,18 @@ import {
   formatTearsheetMarkdown,
   renderPaperEquitySvg,
 } from '../utils/calibration-tearsheet.js';
-import { computeFactorIc, formatFactorIcConsole, formatFactorIcMarkdown } from '../utils/factor-ic.js';
+import {
+  computeFactorIc,
+  formatFactorIcConsole,
+  formatFactorIcMarkdown,
+  computeRollingFactorDecay,
+  evaluateWalkForwardFactorDecay,
+  formatFactorDecayConsole,
+} from '../utils/factor-ic.js';
 import { computeScenarioBrier, formatScenarioBrierConsole, formatScenarioBrierMarkdown } from '../utils/scenario-brier.js';
 import { summarizeWalkForward, formatWalkForwardConsole, formatWalkForwardMarkdown, computeOosHitStats } from '../utils/walk-forward.js';
+import { evaluateCalibrationDrift, type DriftReportSample } from '../utils/calibration-drift.js';
+import { predictDirectionFromScore, isHit } from '../utils/decision-thresholds.js';
 import {
   evaluateProbFanCalibration,
   buildNewsAuditStats,
@@ -53,11 +62,15 @@ export async function calibrateCommand(options: CalibrateOptions): Promise<void>
   }
 
   let factorIc = null as ReturnType<typeof computeFactorIc> | null;
+  let factorDecay = null as ReturnType<typeof computeRollingFactorDecay> | null;
   if (options.ic || options.md) {
-    factorIc = computeFactorIc(reportsRepo.getRecent(Math.max(options.days, 90)), pricesRepo);
+    const icRows = reportsRepo.getRecent(Math.max(options.days, 90));
+    factorIc = computeFactorIc(icRows, pricesRepo);
+    factorDecay = computeRollingFactorDecay(icRows, pricesRepo);
   }
 
   let walkForward = null as ReturnType<typeof summarizeWalkForward> | null;
+  let wfFactorDecay = null as ReturnType<typeof evaluateWalkForwardFactorDecay> | null;
   if (options.walkForward || options.md) {
     const rows = [...reportsRepo.getRecent(Math.max(options.days, 60))]
       .sort((a, b) => a.date.localeCompare(b.date));
@@ -75,6 +88,7 @@ export async function calibrateCommand(options: CalibrateOptions): Promise<void>
         horizonDays: 5,
       });
       walkForward = summarizeWalkForward(trainCal, testCal, oos);
+      wfFactorDecay = evaluateWalkForwardFactorDecay(rows, pricesRepo);
     } else {
       console.log(chalk.yellow('\n  🚶 Walk-forward：报告不足 10 条，跳过'));
     }
@@ -255,16 +269,44 @@ export async function calibrateCommand(options: CalibrateOptions): Promise<void>
     console.log(`  · ${rec}`);
   }
 
+  // V28-03: 近期校准漂移健康巡检
+  try {
+    const recentForDrift = [...reportsRepo.getRecent(45)].sort((a, b) => a.date.localeCompare(b.date));
+    const reportSamples: DriftReportSample[] = [];
+    for (const r of recentForDrift) {
+      const fwd = forwardReturnPct(pricesRepo, r.date, 5, { allowPartial: false });
+      if (fwd == null) continue;
+      const dir = predictDirectionFromScore(r.overallScore);
+      reportSamples.push({ date: r.date, hit: isHit(dir, fwd) });
+    }
+    const drift = evaluateCalibrationDrift({ reportSamples });
+    if (drift.triggered) {
+      console.log(chalk.yellow(`\n  🚨 ${drift.bannerTitle}`));
+      for (const trig of drift.triggers) {
+        console.log(chalk.yellow(`     · ${trig}`));
+      }
+      console.log(chalk.gray(`     · ${drift.advice}`));
+    } else {
+      console.log(chalk.green(`\n  ✅ 校准漂移监控：状态健康（近 ${reportSamples.length} 组已验证报告无连续失准）`));
+    }
+  } catch { /* ignore */ }
+
   if (tearsheet && options.tearsheet) {
     console.log(formatTearsheetConsole(tearsheet));
   }
 
   if (factorIc && options.ic) {
     console.log('\n' + formatFactorIcConsole(factorIc));
+    if (factorDecay) {
+      console.log('\n' + formatFactorDecayConsole(factorDecay));
+    }
   }
 
   if (walkForward && options.walkForward) {
     console.log('\n' + formatWalkForwardConsole(walkForward));
+    if (wfFactorDecay) {
+      console.log(`\n  🧪 因子自适应降权 OOS 对照：${wfFactorDecay.summary}`);
+    }
   }
 
   if (scenarioBrier && options.brier) {

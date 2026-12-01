@@ -4,7 +4,7 @@
 // 一键切换：伦敦金($/oz) / 国内金(¥/克) / 涨跌幅(%) · 5/20/60交易日 · 每日一图切换与历史复盘对照
 
 const { renderAppTabs } = require('./nav-tabs.cjs');
-const { renderForecastScorecardHtml } = require('./forecast-scorecard.cjs');
+const { renderForecastScorecardHtml, renderFeedbackLoopHtml, renderDriftBannerHtml } = require('./forecast-scorecard.cjs');
 
 function esc(s) {
   return String(s ?? '')
@@ -23,7 +23,79 @@ function safeJsonForScript(obj) {
     .replace(/\u2029/g, '\\u2029');
 }
 
-function renderForecastPage({ forecast, allDates, archive, syncMeta, scorecard, sourceHealth, baseCss }) {
+function selectChartLabelIndices(horizonKey, totalPoints) {
+  if (!Number.isFinite(totalPoints) || totalPoints <= 0) return [];
+  const key = String(horizonKey);
+  let raw;
+  if (totalPoints <= 5) {
+    raw = [];
+    for (let i = 0; i < totalPoints; i++) raw.push(i);
+  } else if (key === '20') {
+    raw = [4, 9, 14, 19];
+  } else if (key === '60') {
+    raw = [9, 19, 39, 59];
+  } else if (key === '1y') {
+    raw = [2, 5, 8, 11];
+  } else if (key === '2y') {
+    raw = [5, 11, 17, 23];
+  } else if (key === '5y') {
+    raw = [11, 23, 35, 47, 59];
+  } else {
+    const step = Math.max(1, Math.round(totalPoints / 4));
+    raw = [];
+    for (let i = step - 1; i < totalPoints - 1; i += step) raw.push(i);
+    raw.push(totalPoints - 1);
+  }
+  const seen = new Set();
+  const out = [];
+  for (const idx of raw) {
+    if (idx >= 0 && idx < totalPoints && !seen.has(idx)) {
+      seen.add(idx);
+      out.push(idx);
+    }
+  }
+  if (!seen.has(totalPoints - 1)) out.push(totalPoints - 1);
+  return out.sort((a, b) => a - b);
+}
+
+function selectTableMilestoneIndices(horizonKey, totalPoints, expanded) {
+  if (!Number.isFinite(totalPoints) || totalPoints <= 0) return [];
+  if (expanded || totalPoints <= 6) {
+    const all = [];
+    for (let i = 0; i < totalPoints; i++) all.push(i);
+    return all;
+  }
+  const key = String(horizonKey);
+  let raw;
+  if (key === '20') {
+    raw = [0, 4, 9, 14, 19];
+  } else if (key === '60') {
+    raw = [0, 4, 9, 19, 39, 59];
+  } else if (key === '1y') {
+    raw = [0, 2, 5, 8, 11];
+  } else if (key === '2y') {
+    raw = [0, 2, 5, 11, 17, 23];
+  } else if (key === '5y') {
+    raw = [2, 5, 11, 23, 35, 47, 59];
+  } else {
+    const step = Math.max(1, Math.round(totalPoints / 5));
+    raw = [0];
+    for (let i = step - 1; i < totalPoints - 1; i += step) raw.push(i);
+    raw.push(totalPoints - 1);
+  }
+  const seen = new Set();
+  const out = [];
+  for (const idx of raw) {
+    if (idx >= 0 && idx < totalPoints && !seen.has(idx)) {
+      seen.add(idx);
+      out.push(idx);
+    }
+  }
+  if (!seen.has(totalPoints - 1)) out.push(totalPoints - 1);
+  return out.sort((a, b) => a - b);
+}
+
+function renderForecastPage({ forecast, allDates, archive, syncMeta, scorecard, sourceHealth, alignmentContext, baseCss }) {
   if (!forecast) {
     return `<!DOCTYPE html>
 <html lang="zh-CN">
@@ -252,14 +324,35 @@ ${baseCss}
 }
 .fc-cal-m { min-width: 0; }
 .fc-cal-k { font-size: 11px; color: var(--text-2); margin-bottom: 2px; }
-.fc-cal-v { font-family: var(--mono); font-size: 16px; font-weight: 700; color: var(--text); }
+.fc-cal-v { font-family: var(--mono); font-size: 16px; font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; }
 .fc-cal-s { font-size: 10.5px; color: var(--text-3); margin-top: 2px; }
+.fc-cal-autocal {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 0.5px solid var(--hairline);
+  font-size: 11.5px;
+  color: var(--text-2);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  font-variant-numeric: tabular-nums;
+}
+.fc-cal-autocal.improved { color: #166534; }
+.fc-cal-autocal strong { font-family: var(--mono); font-weight: 700; }
 .fc-regime-chip {
   display: inline-block;
   padding: 2px 8px;
   border-radius: 6px;
   background: rgba(184, 134, 11, 0.12);
   color: #8a6400;
+  font-weight: 600;
+}
+.fc-autocal-chip {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: rgba(22, 163, 74, 0.10);
+  color: #166534;
   font-weight: 600;
 }
 
@@ -612,6 +705,865 @@ ${baseCss}
 }
 .fc-tooltip-row span:first-child { color: var(--text-2); font-family: var(--font); }
 
+/* V28-03 顶部失准漂移降级提示条（发丝细线、无粗左条、单层语义色） */
+.drift-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 14px;
+  padding: 12px 16px;
+  border-radius: var(--radius-md);
+  border: 1px solid rgba(217, 119, 6, 0.28);
+  background: rgba(254, 243, 199, 0.78);
+  color: #78350f;
+}
+.drift-banner.drift-alert {
+  border-color: rgba(220, 38, 38, 0.28);
+  background: rgba(254, 226, 226, 0.78);
+  color: #7f1d1d;
+}
+.drift-banner-body { min-width: 0; flex: 1; }
+.drift-banner-head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 3px; }
+.drift-banner-tag {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: rgba(217, 119, 6, 0.16);
+  color: #92400e;
+}
+.drift-banner.drift-alert .drift-banner-tag {
+  background: rgba(220, 38, 38, 0.14);
+  color: #991b1b;
+}
+.drift-banner-title { font-size: 13.5px; font-weight: 700; }
+.drift-banner-detail {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
+}
+.drift-banner-link {
+  flex-shrink: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: inherit;
+  padding: 6px 11px;
+  border-radius: 8px;
+  border: 0.5px solid currentColor;
+  white-space: nowrap;
+}
+@media (max-width: 680px) {
+  .drift-banner { flex-direction: column; align-items: flex-start; }
+}
+
+/* 预测点位明细表（紧贴主折线图下方，与图表数值一一对应） */
+.fc-points-card {
+  margin-top: 14px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.78);
+  border: 0.5px solid var(--hairline);
+}
+.fc-pts-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-bottom: 10px;
+}
+.fc-pts-title-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+}
+.fc-pts-title {
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--text);
+  letter-spacing: -0.01em;
+}
+.fc-pts-sub {
+  font-size: 12px;
+  color: var(--text-2);
+}
+.fc-pts-toggle {
+  appearance: none;
+  border: 0.5px solid var(--hairline);
+  background: rgba(255, 255, 255, 0.85);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.fc-pts-toggle:hover {
+  background: rgba(184, 134, 11, 0.08);
+  border-color: rgba(184, 134, 11, 0.35);
+}
+.fc-pts-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+.fc-pts-table th {
+  text-align: right;
+  font-weight: 600;
+  color: var(--text-2);
+  padding: 7px 8px;
+  border-bottom: 0.5px solid var(--hairline);
+  white-space: nowrap;
+  font-size: 11.5px;
+}
+.fc-pts-table th:first-child { text-align: left; }
+.fc-pts-table td {
+  text-align: right;
+  padding: 8px 8px;
+  border-bottom: 0.5px solid rgba(15, 23, 42, 0.06);
+  font-family: var(--mono);
+  color: var(--text);
+  white-space: nowrap;
+}
+.fc-pts-table td:first-child {
+  text-align: left;
+  font-family: var(--font);
+  font-weight: 600;
+}
+.fc-pts-table tbody tr {
+  transition: background 0.12s ease;
+  cursor: pointer;
+}
+.fc-pts-table tbody tr:hover {
+  background: rgba(184, 134, 11, 0.07);
+}
+.fc-pts-table tbody tr.is-endpoint {
+  background: rgba(184, 134, 11, 0.06);
+}
+.fc-pts-table tbody tr:last-child td { border-bottom: none; }
+.fc-pts-node-sub {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-3);
+  margin-left: 5px;
+}
+.fc-pts-end-tag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #854d0e;
+  background: rgba(184, 134, 11, 0.14);
+}
+.fc-pts-p50-main { font-weight: 700; }
+.fc-pts-p50-pct {
+  font-size: 11.5px;
+  margin-left: 5px;
+  font-weight: 600;
+}
+.fc-pts-range { color: var(--text-2); font-size: 12px; }
+.fc-pts-replay-hit { color: var(--green-text); font-weight: 600; }
+.fc-pts-replay-miss { color: #c2410c; font-weight: 600; }
+@media (max-width: 640px) {
+  .fc-points-card { padding: 12px 12px; }
+  .fc-pts-table th, .fc-pts-table td { padding: 7px 6px; font-size: 11.5px; }
+}
+
+/* v2.7 非金融友好：白话解读面板（位于主折线图正下方，低噪声排布） */
+.fc-plain-explain {
+  margin-top: 14px;
+  padding: 16px 18px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.74);
+  border: 0.5px solid var(--hairline);
+}
+.fc-pe-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-bottom: 10px;
+}
+.fc-pe-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text);
+  letter-spacing: -0.01em;
+}
+.fc-pe-badge {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-2);
+  font-family: var(--mono);
+  padding: 2px 8px;
+  border-radius: 6px;
+  border: 0.5px solid var(--hairline);
+  background: rgba(15, 23, 42, 0.03);
+}
+.fc-pe-badge.active {
+  color: #166534;
+  border-color: rgba(22, 163, 74, 0.25);
+  background: rgba(22, 163, 74, 0.07);
+}
+.fc-pe-headline {
+  margin: 0 0 12px;
+  font-size: 14px;
+  line-height: 1.65;
+  color: var(--text);
+  font-weight: 500;
+}
+.fc-pe-guide {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px 16px;
+  padding: 10px 0 12px;
+  border-top: 0.5px solid var(--hairline);
+  border-bottom: 0.5px solid var(--hairline);
+  margin-bottom: 14px;
+}
+.fc-pe-guide-item {
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--text-2);
+}
+.fc-pe-guide-k {
+  display: block;
+  font-weight: 700;
+  color: var(--text);
+  margin-bottom: 2px;
+}
+.fc-pe-cols {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 22px;
+  margin-bottom: 14px;
+}
+.fc-pe-col-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text);
+  margin: 0 0 8px;
+}
+.fc-pe-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.fc-pe-dot.bull { background: #16a34a; }
+.fc-pe-dot.bear { background: #dc2626; }
+.fc-pe-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.fc-pe-item-title {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text);
+  margin-bottom: 2px;
+}
+.fc-pe-item-desc {
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--text-2);
+}
+.fc-pe-wallet {
+  padding: 11px 14px;
+  border-radius: 10px;
+  background: rgba(184, 134, 11, 0.065);
+  border: 0.5px solid rgba(184, 134, 11, 0.20);
+  margin-bottom: 12px;
+}
+.fc-pe-wallet-title {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #6b4b00;
+  margin-bottom: 6px;
+}
+.fc-pe-wallet-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px 14px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.fc-pe-foot {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 20px;
+  padding-top: 10px;
+  border-top: 0.5px solid var(--hairline);
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--text-2);
+}
+.fc-pe-foot strong {
+  color: var(--text);
+  font-weight: 700;
+}
+.fc-pe-watch-list {
+  margin: 3px 0 0;
+  padding-left: 16px;
+}
+.fc-pe-watch-list li { margin-bottom: 2px; }
+@media (max-width: 760px) {
+  .fc-pe-guide,
+  .fc-pe-cols,
+  .fc-pe-wallet-grid,
+  .fc-pe-foot {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* 模型自省：近期错因复盘与本次纠偏（单层发丝边框、等宽数值、零粗左条） */
+.fc-reflect-card {
+  margin-top: 14px;
+  padding: 16px 18px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.72);
+  border: 0.5px solid var(--hairline);
+}
+.fc-ref-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.fc-ref-title {
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--text);
+}
+.fc-ref-grade {
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 7px;
+  font-variant-numeric: tabular-nums;
+}
+.fc-ref-grade.high { background: rgba(22, 163, 74, 0.11); color: #15803d; }
+.fc-ref-grade.caution { background: rgba(180, 83, 9, 0.12); color: #9a3412; }
+.fc-ref-grade.degraded { background: rgba(198, 40, 40, 0.11); color: #b91c1c; }
+.fc-ref-summary {
+  margin: 0 0 8px;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.fc-ref-boundary {
+  margin: 0 0 12px;
+  padding: 8px 11px;
+  border-radius: 9px;
+  background: rgba(15, 23, 42, 0.035);
+  border: 0.5px solid var(--hairline);
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--text-2);
+}
+.fc-ref-boundary strong { color: var(--text); font-weight: 700; }
+.fc-ref-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  gap: 14px;
+  margin-bottom: 12px;
+}
+.fc-ref-box {
+  background: rgba(255, 255, 255, 0.62);
+  border: 0.5px solid var(--hairline);
+  border-radius: 10px;
+  padding: 11px 13px;
+  min-width: 0;
+}
+.fc-ref-subhead {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text);
+  margin: 0 0 8px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 2px 8px;
+}
+.fc-ref-subhead small {
+  font-weight: 500;
+  font-size: 11px;
+  color: var(--text-3);
+}
+.fc-ref-causes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.fc-ref-cause-item {
+  padding-bottom: 8px;
+  border-bottom: 0.5px solid var(--hairline);
+}
+.fc-ref-cause-item:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+.fc-ref-cause-t {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text);
+  margin-bottom: 2px;
+}
+.fc-ref-cause-t.sev-high { color: #b91c1c; }
+.fc-ref-cause-t.sev-medium { color: #9a3412; }
+.fc-ref-cause-t.sev-ok { color: #15803d; }
+.fc-ref-cause-d {
+  font-size: 11.8px;
+  line-height: 1.5;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+.fc-ref-adj-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.fc-ref-adj-row {
+  padding-bottom: 7px;
+  border-bottom: 0.5px solid var(--hairline);
+}
+.fc-ref-adj-row:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+.fc-ref-adj-top {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 2px 8px;
+  font-size: 12px;
+}
+.fc-ref-adj-k { font-weight: 600; color: var(--text); }
+.fc-ref-adj-v {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.fc-ref-adj-note {
+  font-size: 11px;
+  color: var(--text-2);
+  margin-top: 2px;
+  line-height: 1.45;
+}
+.fc-ref-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.fc-ref-table th {
+  text-align: left;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-2);
+  padding: 6px 8px;
+  border-bottom: 0.5px solid var(--hairline);
+  white-space: nowrap;
+}
+.fc-ref-table td {
+  padding: 6px 8px;
+  border-bottom: 0.5px solid rgba(15, 23, 42, 0.06);
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: var(--text);
+  white-space: nowrap;
+}
+.fc-ref-table tbody tr:last-child td { border-bottom: 0; }
+.fc-ref-status {
+  font-family: var(--font);
+  font-size: 11px;
+  font-weight: 600;
+}
+.fc-ref-status.exact_hit { color: #15803d; }
+.fc-ref-status.in_band { color: #475569; }
+.fc-ref-status.breach_low { color: #b91c1c; }
+.fc-ref-status.breach_high { color: #b45309; }
+@media (max-width: 820px) {
+  .fc-ref-grid { grid-template-columns: 1fr; }
+}
+
+/* v2.9 瞬时一致：顶部运行节拍与今日修正状态条（无胶囊纯文本 + 展开抽屉） */
+.fc-cadence-bar {
+  margin-bottom: 12px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 0.5px solid var(--hairline);
+  background: rgba(255, 255, 255, 0.72);
+  font-size: 12px;
+  color: var(--text-2);
+}
+.fc-cadence-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+.fc-cadence-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.45;
+}
+.fc-cadence-meta strong { color: var(--text); font-weight: 600; }
+.fc-cadence-sep { color: var(--text-3); }
+.fc-cadence-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.fc-cadence-btn {
+  border: 0.5px solid var(--hairline);
+  background: rgba(255, 255, 255, 0.88);
+  color: var(--text);
+  border-radius: 8px;
+  padding: 5px 11px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  min-height: 32px;
+  transition: background 160ms ease, border-color 160ms ease;
+}
+.fc-cadence-btn:hover { background: #fff; border-color: rgba(184, 134, 11, 0.45); }
+.fc-cadence-btn.warn { color: #b45309; border-color: rgba(217, 119, 6, 0.35); background: rgba(254, 243, 199, 0.45); }
+.fc-cadence-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+.fc-cadence-drawer {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 0.5px solid var(--hairline);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.fc-cadence-diff-line {
+  font-size: 12.5px;
+  color: var(--text);
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+.fc-cadence-reasons {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.fc-cadence-reasons li {
+  font-size: 12px;
+  color: var(--text-2);
+  line-height: 1.5;
+}
+.fc-cadence-reasons strong { color: var(--text); margin-right: 6px; }
+
+/* v2.9 目标日修正轨迹内联展开 */
+.fc-pts-table tbody tr.has-trail { cursor: pointer; }
+.fc-pts-trail-cue {
+  display: inline-block;
+  margin-left: 6px;
+  font-size: 11px;
+  color: #92400e;
+  font-weight: 600;
+}
+.fc-trail-row td {
+  padding: 0 !important;
+  background: rgba(248, 250, 252, 0.85);
+}
+.fc-trail-panel {
+  padding: 12px 14px;
+  border-top: 0.5px solid var(--hairline);
+  border-bottom: 0.5px solid var(--hairline);
+}
+.fc-trail-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  margin-bottom: 8px;
+}
+.fc-trail-title {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text);
+}
+.fc-trail-summary {
+  font-size: 11.5px;
+  color: var(--text-2);
+}
+.fc-trail-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+.fc-trail-table th {
+  text-align: left;
+  padding: 4px 8px;
+  font-size: 11px;
+  color: var(--text-2);
+  border-bottom: 0.5px solid var(--hairline);
+}
+.fc-trail-table td {
+  padding: 5px 8px;
+  font-family: var(--mono);
+  color: var(--text);
+  border-bottom: 0.5px solid rgba(15, 23, 42, 0.05);
+}
+.fc-trail-table tbody tr:last-child td { border-bottom: 0; }
+
+/* v2.9 信任一致：双轨四维实盘成绩单增强 */
+.fc-cal-submeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+.fc-sc-tabs { flex-shrink: 0; }
+.fc-sc-progress-bar {
+  margin: 10px 0 12px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 0.5px solid var(--hairline);
+  background: rgba(255, 255, 255, 0.55);
+  font-size: 12px;
+  color: var(--text-2);
+}
+.fc-sc-progress-text strong { color: var(--text); font-variant-numeric: tabular-nums; }
+.fc-sc-meter {
+  margin-top: 7px;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.08);
+  overflow: hidden;
+}
+.fc-sc-meter-fill {
+  height: 100%;
+  background: #b8860b;
+  border-radius: 999px;
+}
+.fc-cal-metrics-4 {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 10px 14px;
+}
+.fc-recon-details {
+  margin-top: 12px;
+  border-top: 0.5px solid var(--hairline);
+  padding-top: 10px;
+}
+.fc-recon-summary {
+  cursor: pointer;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text);
+  user-select: none;
+  padding: 4px 0;
+}
+.fc-recon-sub {
+  font-family: var(--font);
+  font-size: 11px;
+  color: var(--text-3);
+}
+.fc-recon-empty {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 0.5px solid var(--hairline);
+  background: rgba(255, 255, 255, 0.5);
+  font-size: 12px;
+  color: var(--text-2);
+}
+
+/* v2.9 成长一致：跨日反馈闭环与药效验真面板 */
+.fc-feedback-panel {
+  margin-top: 16px;
+  padding: 18px 20px;
+  border-radius: 16px;
+}
+.fc-fb-summary-strip {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 0.5px solid var(--hairline);
+  background: rgba(255, 255, 255, 0.55);
+  font-size: 12.5px;
+}
+.fc-fb-summary-txt { color: var(--text); flex: 1; min-width: 200px; }
+.fc-fb-verified-meta {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+.fc-fb-latest-line {
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+.fc-fb-chart-wrap {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 0.5px solid var(--hairline);
+  background: rgba(255, 255, 255, 0.65);
+}
+.fc-fb-chart-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  font-size: 12px;
+  color: var(--text-2);
+  margin-bottom: 6px;
+}
+.fc-fb-chart-stat {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.fc-fb-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.fc-fb-chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  margin-top: 6px;
+  font-size: 11px;
+  color: var(--text-2);
+}
+.fc-fb-chart-legend i {
+  display: inline-block;
+  width: 14px;
+  height: 0;
+  vertical-align: middle;
+  margin-right: 5px;
+}
+.fc-fb-timeline {
+  margin-top: 12px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.fc-fb-event {
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 0.5px solid var(--hairline);
+  background: rgba(255, 255, 255, 0.68);
+}
+.fc-fb-ev-head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  margin-bottom: 8px;
+  padding-bottom: 6px;
+  border-bottom: 0.5px solid var(--hairline);
+}
+.fc-fb-ev-date {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+.fc-fb-ev-cat { font-size: 12.5px; color: var(--text); }
+.fc-fb-ev-status {
+  margin-left: auto;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+.fc-fb-ev-status.good { color: #15803d; }
+.fc-fb-ev-status.warn { color: #b91c1c; }
+.fc-fb-ev-status.neutral { color: #64748b; }
+.fc-fb-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--text-2);
+  line-height: 1.48;
+}
+.fc-fb-step-k {
+  display: inline-block;
+  min-width: 74px;
+  font-weight: 600;
+  color: var(--text);
+}
+.fc-fb-steps code {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--text);
+  background: rgba(15, 23, 42, 0.05);
+  padding: 1px 5px;
+  border-radius: 4px;
+}
+.fc-fb-empty {
+  margin-top: 10px;
+  padding: 12px;
+  border-radius: 10px;
+  border: 0.5px solid var(--hairline);
+  font-size: 12px;
+  color: var(--text-2);
+}
+.fc-cal-badge.caution { color: #b45309; background: rgba(254, 243, 199, 0.7); }
+@media (max-width: 820px) {
+  .fc-fb-timeline { grid-template-columns: 1fr; }
+  .fc-cal-metrics-4 { grid-template-columns: 1fr !important; }
+}
+
 /* 三面依据区 */
 .fc-sec-head {
   display: flex;
@@ -833,13 +1785,14 @@ ${baseCss}
 /* 关键位与历史相似日双栏 */
 .fc-detail-grid {
   display: grid;
-  grid-template-columns: 1fr 1.15fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
   gap: 14px;
   margin-top: 14px;
 }
 .fc-panel {
   border-radius: var(--radius-md);
   padding: 16px;
+  min-width: 0;
 }
 .fc-panel h3 {
   margin: 0 0 10px;
@@ -1177,11 +2130,11 @@ ${baseCss}
 
 @media (max-width: 900px) {
   .fc-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .fc-pillars-grid { grid-template-columns: 1fr; }
-  .fc-8d-grid { grid-template-columns: 1fr; }
-  .fc-detail-grid { grid-template-columns: 1fr; }
-  .fc-scenarios-grid { grid-template-columns: 1fr; }
-  .fc-triggers-grid { grid-template-columns: 1fr; }
+  .fc-pillars-grid { grid-template-columns: minmax(0, 1fr); }
+  .fc-8d-grid { grid-template-columns: minmax(0, 1fr); }
+  .fc-detail-grid { grid-template-columns: minmax(0, 1fr); }
+  .fc-scenarios-grid { grid-template-columns: minmax(0, 1fr); }
+  .fc-triggers-grid { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 640px) {
   .fc-kpi-card { padding: 10px 11px; }
@@ -1231,6 +2184,10 @@ ${baseCss}
       </div>
     </section>
 
+    ${renderDriftBannerHtml(scorecard?.driftAlert, '#fc-scorecard-panel')}
+
+    <section class="fc-cadence-bar" id="fc-cadence-bar" aria-label="运行节拍与今日修正状态"></section>
+
     <section class="fc-main-card glass-strong" aria-label="黄金走势预测主图">
       <div class="fc-controls-bar">
         <div class="fc-seg-group">
@@ -1257,6 +2214,8 @@ ${baseCss}
 
         <div class="fc-seg-group">
           <button type="button" class="fc-toggle-chip active" id="btn-toggle-ma" onclick="toggleMa20()">MA20 均线</button>
+          <button type="button" class="fc-toggle-chip" id="btn-toggle-raw" onclick="toggleRawOverlay()">纠偏前原始线</button>
+          <button type="button" class="fc-toggle-chip" id="btn-toggle-prev" onclick="togglePrevDayOverlay()">昨日预测虚影</button>
           <button type="button" class="fc-toggle-chip" id="btn-toggle-replay" onclick="toggleReplay()">叠加实盘复盘</button>
         </div>
       </div>
@@ -1272,16 +2231,26 @@ ${baseCss}
         <div class="fc-legend-row">
           <div class="fc-legend-items">
             <span class="fc-leg"><span class="fc-swatch" style="background:#334155"></span>历史真实金价</span>
-            <span class="fc-leg"><span class="fc-swatch" style="background:#b8860b;height:3.5px"></span>主预测趋势 (P50)</span>
-            <span class="fc-leg"><span class="fc-swatch band" style="background:rgba(184,134,11,0.28)"></span>核心概率带 (P25–P75)</span>
-            <span class="fc-leg"><span class="fc-swatch band" style="background:rgba(184,134,11,0.12);border:0.5px solid rgba(184,134,11,0.35)"></span>极端波动带 (P10–P90)</span>
-            <span class="fc-leg"><span class="fc-swatch" style="border-top:2px dashed #64748b;background:none;height:0"></span><span id="leg-baseline-txt">无条件波动基准</span></span>
+            <span class="fc-leg"><span class="fc-swatch" style="background:#b8860b;height:3.5px"></span>最可能走势 (P50)</span>
+            <span class="fc-leg"><span class="fc-swatch band" style="background:rgba(184,134,11,0.28)"></span>常见范围 (50%概率)</span>
+            <span class="fc-leg"><span class="fc-swatch band" style="background:rgba(184,134,11,0.12);border:0.5px solid rgba(184,134,11,0.35)"></span>较大波动范围 (80%概率)</span>
+            <span class="fc-leg"><span class="fc-swatch" style="border-top:2px dashed #64748b;background:none;height:0"></span><span id="leg-baseline-txt">平时平均基准</span></span>
+            <span class="fc-leg" id="leg-raw" style="display:none"><span class="fc-swatch" style="border-top:2px dashed #94a3b8;background:none;height:0"></span>纠偏前原始预测</span>
+            <span class="fc-leg" id="leg-prev" style="display:none"><span class="fc-swatch" style="border-top:2px dotted #6366f1;background:none;height:0"></span>昨日预测虚影</span>
             <span class="fc-leg" id="leg-replay" style="display:none"><span class="fc-swatch" style="background:#16a34a;height:3px"></span>事后真实走势</span>
           </div>
           <div id="fc-chart-meta-inline"></div>
         </div>
       </div>
+
+      <div class="fc-points-card" id="fc-points-card" aria-label="预测点位明细"></div>
+
+      <div class="fc-plain-explain" id="fc-plain-explain" aria-label="折线图白话解读"></div>
+
+      <div class="fc-reflect-card" id="fc-reflect-card" aria-label="模型自省与近期错因复盘"></div>
     </section>
+
+    ${renderFeedbackLoopHtml(scorecard?.feedbackLoop)}
 
     <div class="fc-sec-head">
       <h2>🧭 八维全景预测依据：三基 + 五专</h2>
@@ -1333,22 +2302,26 @@ ${baseCss}
     <section class="fc-detail-grid" aria-label="关键价位与历史相似样本">
       <div class="fc-panel glass-strong">
         <h3 id="fc-levels-title">关键压力位 &amp; 支撑位 <small id="fc-levels-sub">随计价单位自动换算</small></h3>
-        <table class="fc-table">
-          <thead>
-            <tr><th>价格结构</th><th>属性</th><th>参考价位</th><th>距现价</th><th>期内触达概率</th></tr>
-          </thead>
-          <tbody id="fc-levels-tbody"></tbody>
-        </table>
+        <div class="fc-audit-wrap">
+          <table class="fc-table">
+            <thead>
+              <tr><th>价格结构</th><th>属性</th><th>参考价位</th><th>距现价</th><th>期内触达概率</th></tr>
+            </thead>
+            <tbody id="fc-levels-tbody"></tbody>
+          </table>
+        </div>
       </div>
 
       <div class="fc-panel glass-strong">
         <h3 id="fc-analogs-title">历史最相似样本（可审计依据） <small id="fc-analogs-sub">严格零前视泄漏</small></h3>
-        <table class="fc-table">
-          <thead id="fc-analogs-thead">
-            <tr><th>历史日期</th><th>相似度</th><th>当时走势</th><th>FHS 波动缩放后</th></tr>
-          </thead>
-          <tbody id="fc-analogs-tbody"></tbody>
-        </table>
+        <div class="fc-audit-wrap">
+          <table class="fc-table">
+            <thead id="fc-analogs-thead">
+              <tr><th>历史日期</th><th>相似度</th><th>当时走势</th><th>FHS 波动缩放后</th></tr>
+            </thead>
+            <tbody id="fc-analogs-tbody"></tbody>
+          </table>
+        </div>
         <div class="fc-fhs-meta" id="fc-fhs-meta"></div>
       </div>
     </section>
@@ -1368,14 +2341,23 @@ ${baseCss}
 
   <script>
     let currentData = ${safeJsonForScript(forecast)};
+    let currentAlignment = ${safeJsonForScript(alignmentContext || null)};
     let currentSyncMeta = ${safeJsonForScript(syncMeta || null)};
     let latestAvailableDate = ${safeJsonForScript(allDates[allDates.length - 1] || forecast.asOf)};
     let currentUnit = 'usd';      // 'usd' | 'cny' | 'pct'
     let currentHorizon = '5';     // '5' | '20' | '60' | '1y' | '2y' | '5y'
     let showMa20 = true;
+    let showRaw = false;          // v2.9 默认关闭，一键叠加纠偏前原始线
+    let showPrevDay = false;      // v2.9 默认关闭，一键叠加昨日预测虚影
     let showReplay = false;
     let showAux8D = false;
+    let showAllPoints = false;
+    let expandedTargetDate = null;
+    let revisionDrawerOpen = false;
     let hoverPoints = [];
+
+    ${selectChartLabelIndices.toString()}
+    ${selectTableMilestoneIndices.toString()}
 
     function fmtVal(usd, cny, pct, compact) {
       if (currentUnit === 'usd') return '$' + Number(usd).toFixed(compact ? 0 : 1);
@@ -1421,14 +2403,127 @@ ${baseCss}
 
     function setHorizon(h) {
       currentHorizon = String(h);
+      showAllPoints = false;
+      expandedTargetDate = null;
       document.querySelectorAll('[data-horizon]').forEach(b => b.classList.toggle('active', b.getAttribute('data-horizon') === currentHorizon));
       renderAll();
+    }
+
+    function toggleAllPoints() {
+      showAllPoints = !showAllPoints;
+      const hData = currentData.horizons[currentHorizon];
+      if (hData) renderPointsTable(hData);
     }
 
     function toggleMa20() {
       showMa20 = !showMa20;
       document.getElementById('btn-toggle-ma').classList.toggle('active', showMa20);
       renderChart();
+    }
+
+    function toggleRawOverlay() {
+      const hData = currentData.horizons[currentHorizon];
+      if (!hData || hData.isLongTerm || !Array.isArray(hData.rawPoints) || !hData.rawPoints.length) return;
+      showRaw = !showRaw;
+      const btn = document.getElementById('btn-toggle-raw');
+      if (btn) btn.classList.toggle('active', showRaw);
+      renderChart();
+    }
+
+    function togglePrevDayOverlay() {
+      const hData = currentData.horizons[currentHorizon];
+      const prevOv = currentAlignment?.prevDayOverlay?.[currentHorizon];
+      if (!hData || hData.isLongTerm || !prevOv || !prevOv.points?.length) return;
+      showPrevDay = !showPrevDay;
+      const btn = document.getElementById('btn-toggle-prev');
+      if (btn) btn.classList.toggle('active', showPrevDay);
+      renderChart();
+    }
+
+    function toggleRevisionDrawer() {
+      revisionDrawerOpen = !revisionDrawerOpen;
+      renderCadenceBar();
+    }
+
+    function toggleTargetDateTrail(targetDate) {
+      expandedTargetDate = expandedTargetDate === targetDate ? null : targetDate;
+      const hData = currentData.horizons[currentHorizon];
+      if (hData) renderPointsTable(hData);
+    }
+
+    function setScorecardTab(tab) {
+      const isSealed = tab === 'sealed';
+      const bSealed = document.getElementById('tab-sc-sealed');
+      const bReplay = document.getElementById('tab-sc-replay');
+      const pSealed = document.getElementById('fc-sc-pane-sealed');
+      const pReplay = document.getElementById('fc-sc-pane-replay');
+      if (bSealed) {
+        bSealed.classList.toggle('active', isSealed);
+        bSealed.setAttribute('aria-selected', isSealed ? 'true' : 'false');
+      }
+      if (bReplay) {
+        bReplay.classList.toggle('active', !isSealed);
+        bReplay.setAttribute('aria-selected', !isSealed ? 'true' : 'false');
+      }
+      if (pSealed) {
+        if (isSealed) pSealed.removeAttribute('hidden');
+        else pSealed.setAttribute('hidden', '');
+      }
+      if (pReplay) {
+        if (!isSealed) pReplay.removeAttribute('hidden');
+        else pReplay.setAttribute('hidden', '');
+      }
+    }
+
+    function setFeedbackHorizon(h) {
+      const is5 = String(h) === '5';
+      const b5 = document.getElementById('tab-fb-5');
+      const b20 = document.getElementById('tab-fb-20');
+      const p5 = document.getElementById('fc-fb-pane-5');
+      const p20 = document.getElementById('fc-fb-pane-20');
+      if (b5) {
+        b5.classList.toggle('active', is5);
+        b5.setAttribute('aria-selected', is5 ? 'true' : 'false');
+      }
+      if (b20) {
+        b20.classList.toggle('active', !is5);
+        b20.setAttribute('aria-selected', !is5 ? 'true' : 'false');
+      }
+      if (p5) {
+        if (is5) p5.removeAttribute('hidden');
+        else p5.setAttribute('hidden', '');
+      }
+      if (p20) {
+        if (!is5) p20.removeAttribute('hidden');
+        else p20.setAttribute('hidden', '');
+      }
+    }
+
+    async function sealForecastNow() {
+      const btn = document.getElementById('btn-seal-now');
+      if (!btn || btn.disabled) return;
+      btn.disabled = true;
+      btn.textContent = '封板中...';
+      try {
+        const res = await fetch('/api/forecast/seal', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ date: currentData.asOf, sealType: 'manual_seal' }),
+        });
+        const json = await res.json();
+        if (!res.ok || !json.ok) {
+          showToast(json?.message || '封板失败', 'err');
+          return;
+        }
+        if (json.alignmentContext) currentAlignment = json.alignmentContext;
+        renderCadenceBar();
+        showToast(json.message || '已写入不可篡改封板快照');
+      } catch (err) {
+        showToast('网络异常，封板失败', 'err');
+      } finally {
+        btn.disabled = false;
+        renderCadenceBar();
+      }
     }
 
     function toggleReplay() {
@@ -1466,6 +2561,9 @@ ${baseCss}
         const json = await res.json();
         if (!json || !json.asOf) return;
         currentData = json;
+        if (json.alignmentContext !== undefined) currentAlignment = json.alignmentContext;
+        expandedTargetDate = null;
+        revisionDrawerOpen = false;
         // 历史日若已有后续实盘数据，默认保留当前开关；若无后续实盘，关闭复盘叠加
         const hData = currentData.horizons[currentHorizon];
         if (!hData?.actualReplay?.length) showReplay = false;
@@ -1557,6 +2655,7 @@ ${baseCss}
         }
         if (json.forecast && json.forecast.asOf) {
           currentData = json.forecast;
+          if (json.alignmentContext !== undefined) currentAlignment = json.alignmentContext;
           document.getElementById('date-select').value = currentData.asOf;
           document.title = '黄金走势预测 (' + currentData.asOf + ') — GoldRush';
           history.replaceState(null, '', '/forecast?date=' + encodeURIComponent(currentData.asOf));
@@ -1637,12 +2736,29 @@ ${baseCss}
         reportLink.setAttribute('aria-disabled', 'true');
       }
       renderFreshnessBar();
+      renderCadenceBar();
 
       // 均线按钮与图例文字随短/长期自动切换
       const maBtn = document.getElementById('btn-toggle-ma');
       if (maBtn) maBtn.textContent = isLT ? 'MA12 年均线' : 'MA20 均线';
       const baseLeg = document.getElementById('leg-baseline-txt');
-      if (baseLeg) baseLeg.textContent = isLT ? '25年无条件基准' : '无条件波动基准';
+      if (baseLeg) baseLeg.textContent = isLT ? '25年平时平均基准' : '平时平均基准';
+
+      // v2.9 纠偏前原始线 & 昨日预测虚影开关（仅日线视角显示，长期视角平滑隐藏）
+      const rawBtn = document.getElementById('btn-toggle-raw');
+      const hasRawPts = !isLT && Array.isArray(hData.rawPoints) && hData.rawPoints.length > 0;
+      if (rawBtn) {
+        rawBtn.style.display = isLT ? 'none' : '';
+        rawBtn.disabled = !hasRawPts;
+        rawBtn.classList.toggle('active', showRaw && hasRawPts);
+      }
+      const prevBtn = document.getElementById('btn-toggle-prev');
+      const hasPrevOv = !isLT && Boolean(currentAlignment?.prevDayOverlay?.[currentHorizon]?.points?.length);
+      if (prevBtn) {
+        prevBtn.style.display = isLT ? 'none' : '';
+        prevBtn.disabled = !hasPrevOv;
+        prevBtn.classList.toggle('active', showPrevDay && hasPrevOv);
+      }
 
       const hasReplay = hData.actualReplay && hData.actualReplay.length > 0;
       const replayBtn = document.getElementById('btn-toggle-replay');
@@ -1999,16 +3115,390 @@ ${baseCss}
       const rkHtml = !isLT && rk
         ? ('<span class="fc-regime-chip" title="' + escHtml(rk.rationale || '') + '">🧭 ' + escHtml(rk.label) + ' (' + escHtml(rk.badge) + ')</span>')
         : '';
+      const ac = hData.autoCalibration;
+      const acHtml = ac
+        ? ('<span class="fc-autocal-chip" title="' + escHtml(ac.plainSummary || '') + '">🛠️ ' + escHtml(ac.badge) + '</span>')
+        : '';
       document.getElementById('fc-fhs-meta').innerHTML = isLT
-        ? ('<span>24月实现月波动率 σ_m = <strong>' + hData.sampleStats.currentVolPct + '%/月</strong>（年化 ' + hData.sampleStats.annualizedVolPct + '%）</span>' +
+        ? (acHtml +
+           '<span>24月实现月波动率 σ_m = <strong>' + hData.sampleStats.currentVolPct + '%/月</strong>（年化 ' + hData.sampleStats.annualizedVolPct + '%）</span>' +
            '<span>独立有效样本 N_eff = <strong>' + hData.sampleStats.effectiveSampleSize + '</strong>（完整窗口 ' + hData.sampleStats.rawSampleSize + ' 月）</span>' +
            '<span>向25年基准收缩 λ = <strong>' + Math.round(hData.sampleStats.shrinkageWeight * 100) + '%</strong></span>')
-        : (rkHtml +
+        : (rkHtml + acHtml +
            '<span>FHS 日波动率 σ₀ = <strong>' + hData.sampleStats.currentVolPct + '%</strong>（年化 ' + hData.sampleStats.annualizedVolPct + '%）</span>' +
            '<span>有效独立样本 N_eff = <strong>' + hData.sampleStats.effectiveSampleSize + '</strong>（原始 ' + hData.sampleStats.rawSampleSize + '）</span>' +
            '<span>贝叶斯收缩 λ = <strong>' + Math.round(hData.sampleStats.shrinkageWeight * 100) + '%</strong></span>');
 
+      renderPointsTable(hData);
+      renderPlainExplain(hData);
+      renderSelfReflection(hData);
       renderChart();
+    }
+
+    function fmtChartVal(pt, isLT) {
+      if (currentUnit === 'usd') {
+        const v = Number(pt.usd.p50);
+        return '$' + (isLT ? Math.round(v) : v.toFixed(1));
+      }
+      if (currentUnit === 'cny') {
+        const v = Number(pt.cny.p50);
+        return '¥' + v.toFixed(isLT ? 0 : 1);
+      }
+      const v = Number(pt.p50);
+      return (v >= 0 ? '+' : '') + v.toFixed(isLT ? 1 : 2) + '%';
+    }
+
+    function renderPointsTable(hData) {
+      const box = document.getElementById('fc-points-card');
+      if (!box) return;
+      const pts = hData.points || [];
+      if (!pts.length) {
+        box.style.display = 'none';
+        box.innerHTML = '';
+        return;
+      }
+      box.style.display = '';
+      const isLT = Boolean(hData.isLongTerm);
+      const replay = hData.actualReplay || [];
+      const replayByH = new Map(replay.map(r => [r.h, r]));
+      const hasReplay = replay.length > 0;
+      const indices = selectTableMilestoneIndices(currentHorizon, pts.length, showAllPoints);
+      const canExpand = pts.length > 6;
+      const unitCaption = currentUnit === 'usd'
+        ? '伦敦金 $/oz'
+        : currentUnit === 'cny'
+          ? '国内金 ¥/克'
+          : '相对今日涨跌幅 %';
+      const subText = canExpand
+        ? (showAllPoints
+          ? ('已展开全部 ' + pts.length + ' 个预测点 · ' + unitCaption + '（移入行可联动折线图定位）')
+          : ('展示 ' + indices.length + ' 个关键预测节点（共 ' + pts.length + ' 个点）· ' + unitCaption))
+        : ('全部 ' + pts.length + ' 个预测节点 · ' + unitCaption + '（移入行可联动折线图定位）');
+
+      const toggleBtn = canExpand
+        ? '<button type="button" class="fc-pts-toggle" id="btn-toggle-all-points" onclick="toggleAllPoints()">' +
+            (showAllPoints ? '收起为关键节点 ▴' : ('展开全部 ' + pts.length + ' 个预测点 ▾')) +
+          '</button>'
+        : '';
+
+      const trailsMap = (!isLT && currentAlignment?.targetTrails?.[currentHorizon]) || {};
+      const colSpan = 4 + (isLT ? 1 : 0) + (hasReplay ? 1 : 0);
+
+      const rowsHtml = indices.map(idx => {
+        const p = pts[idx];
+        const isEnd = idx === pts.length - 1;
+        const r = replayByH.get(p.h) || null;
+        const targetDate = r?.date || p.date || '';
+        const trail = (!isLT && targetDate) ? trailsMap[targetDate] : null;
+        const hasTrail = Boolean(trail && trail.entries && trail.entries.length > 0);
+        const isTrailOpen = hasTrail && expandedTargetDate === targetDate;
+
+        const nodeLabel = isLT
+          ? escHtml(p.ym || ('+' + p.h + '月')) + '<span class="fc-pts-node-sub">第' + p.h + '月</span>'
+          : '第 ' + p.h + ' 交易日<span class="fc-pts-node-sub">T+' + p.h + (targetDate ? (' · ' + escHtml(targetDate.slice(5))) : '') + '</span>' +
+            (hasTrail ? '<span class="fc-pts-trail-cue">' + (isTrailOpen ? '收起轨迹 ▴' : '修正轨迹 ▾') + '</span>' : '');
+        const endBadge = isEnd ? '<span class="fc-pts-end-tag">终点</span>' : '';
+
+        const p50Tone = p.p50 > 0.15 ? 'tone-bull' : p.p50 < -0.15 ? 'tone-bear' : 'tone-gold';
+        const p50Primary = fmtVal(p.usd.p50, p.cny.p50, p.p50, false);
+        const p50Secondary = currentUnit === 'pct'
+          ? ('$' + Number(p.usd.p50).toFixed(1))
+          : fmtPct(p.p50);
+        const coreRange = fmtVal(p.usd.p25, p.cny.p25, p.p25, true) + ' ～ ' + fmtVal(p.usd.p75, p.cny.p75, p.p75, true);
+        const extRange = fmtVal(p.usd.p10, p.cny.p10, p.p10, true) + ' ～ ' + fmtVal(p.usd.p90, p.cny.p90, p.p90, true);
+
+        let extraCols = '';
+        if (isLT) {
+          extraCols += '<td>' + (p.cagrP50 != null && p.h >= 6 ? fmtPct(p.cagrP50) : '—') + '</td>';
+        }
+        if (hasReplay) {
+          if (r) {
+            const inBand = r.pct >= p.p10 && r.pct <= p.p90;
+            extraCols += '<td class="' + (inBand ? 'fc-pts-replay-hit' : 'fc-pts-replay-miss') + '">' +
+              fmtVal(r.usd, r.cny, r.pct, false) + ' (' + fmtPct(r.pct) + ') ' + (inBand ? '✓' : '越界') +
+            '</td>';
+          } else {
+            extraCols += '<td style="color:var(--text-3)">—</td>';
+          }
+        }
+
+        const clickAttr = hasTrail
+          ? 'onclick="highlightForecastStep(' + p.h + ');toggleTargetDateTrail(this.dataset.targetDate)"'
+          : 'onclick="highlightForecastStep(' + p.h + ')"';
+
+        let rowBlock = '<tr class="' + (isEnd ? 'is-endpoint ' : '') + (hasTrail ? 'has-trail' : '') + '" data-point-h="' + p.h + '" data-target-date="' + escHtml(targetDate) + '" onmouseenter="highlightForecastStep(' + p.h + ')" ' + clickAttr + ' onmouseleave="clearForecastHighlight()">' +
+          '<td>' + nodeLabel + endBadge + '</td>' +
+          '<td><span class="fc-pts-p50-main ' + p50Tone + '">' + escHtml(p50Primary) + '</span><span class="fc-pts-p50-pct ' + p50Tone + '">' + escHtml(p50Secondary) + '</span></td>' +
+          '<td class="fc-pts-range">' + escHtml(coreRange) + '</td>' +
+          '<td class="fc-pts-range">' + escHtml(extRange) + '</td>' +
+          extraCols +
+        '</tr>';
+
+        if (isTrailOpen && trail) {
+          const trailRows = trail.entries.map(e => {
+            const priceCell = currentUnit === 'cny' && e.p50Cny != null
+              ? ('¥' + e.p50Cny.toFixed(2) + '/g')
+              : currentUnit === 'usd' && e.p50Usd != null
+                ? ('$' + e.p50Usd.toFixed(1))
+                : fmtPct(e.p50Pct);
+            const deltaCell = e.deltaFromPrevP50Pct == null
+              ? '<span style="color:var(--text-3)">首次</span>'
+              : '<span class="' + (e.deltaFromPrevP50Pct > 0 ? 'tone-bull' : e.deltaFromPrevP50Pct < 0 ? 'tone-bear' : '') + '">' + fmtPct(e.deltaFromPrevP50Pct) + '</span>';
+            const srcLabel = e.sourceKind === 'sealed' ? '实盘封板' : '因果回放';
+            return '<tr>' +
+              '<td>' + escHtml(e.asOfDate) + ' <span style="color:var(--text-3);font-family:var(--font)">(' + srcLabel + ')</span></td>' +
+              '<td>T+' + escHtml(e.stepsRemaining) + '</td>' +
+              '<td>' + escHtml(priceCell) + ' <span style="color:var(--text-3)">(' + fmtPct(e.p50Pct) + ')</span></td>' +
+              '<td>' + fmtPct(e.p10Pct) + ' ～ ' + fmtPct(e.p90Pct) + '</td>' +
+              '<td>' + deltaCell + '</td>' +
+            '</tr>';
+          }).join('');
+          rowBlock += '<tr class="fc-trail-row"><td colspan="' + colSpan + '">' +
+            '<div class="fc-trail-panel">' +
+              '<div class="fc-trail-head">' +
+                '<span class="fc-trail-title">目标日 ' + escHtml(targetDate) + ' 历次修正轨迹</span>' +
+                '<span class="fc-trail-summary">' + escHtml(trail.convergenceSummary) + '</span>' +
+              '</div>' +
+              '<table class="fc-trail-table">' +
+                '<thead><tr><th>预测发出日</th><th>剩余步长</th><th>当时 P50 目标</th><th>P10 ～ P90 区间</th><th>较上次修正</th></tr></thead>' +
+                '<tbody>' + trailRows + '</tbody>' +
+              '</table>' +
+            '</div>' +
+          '</td></tr>';
+        }
+        return rowBlock;
+      }).join('');
+
+      box.innerHTML =
+        '<div class="fc-pts-head">' +
+          '<div class="fc-pts-title-wrap">' +
+            '<h3 class="fc-pts-title">预测点位明细</h3>' +
+            '<span class="fc-pts-sub">' + escHtml(subText) + (!isLT ? ' · 点击任意行查看该目标日修正轨迹' : '') + '</span>' +
+          '</div>' +
+          toggleBtn +
+        '</div>' +
+        '<div class="fc-audit-wrap">' +
+          '<table class="fc-pts-table">' +
+            '<thead><tr>' +
+              '<th>预测节点</th>' +
+              '<th>最可能落点 (P50)</th>' +
+              '<th>常见范围 (P25–P75)</th>' +
+              '<th>较大波动带 (P10–P90)</th>' +
+              (isLT ? '<th>隐含年化 (CAGR)</th>' : '') +
+              (hasReplay ? '<th>事后实盘校验</th>' : '') +
+            '</tr></thead>' +
+            '<tbody>' + rowsHtml + '</tbody>' +
+          '</table>' +
+        '</div>';
+    }
+
+    function renderCadenceBar() {
+      const bar = document.getElementById('fc-cadence-bar');
+      if (!bar) return;
+      const al = currentAlignment;
+      const isLT = Boolean(currentData?.horizons?.[currentHorizon]?.isLongTerm);
+      const syncTs = currentSyncMeta?.lastSyncedAt
+        ? new Date(currentSyncMeta.lastSyncedAt).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Shanghai' })
+        : '—';
+      const sealStateText = al?.sealedToday
+        ? ('今日已不可篡改封板 (' + escHtml(al.latestSeal?.sealType === 'daily_ai_seal' ? 'AI日报封板' : al.latestSeal?.sealType === 'daily_close_seal' ? '收盘封板' : '手动封板') + ')')
+        : (al?.isLatestDate ? '盘中动态刷新 · 每 30 分钟同步（收盘后自动封板）' : ('历史视角 ' + escHtml(currentData.asOf) + ' · 严格零前视回放'));
+
+      const diff = al?.activeDiff || null;
+      const revCount = al?.revisionCountToday || 0;
+      const hasSigRev = Boolean(diff && diff.significant);
+      const revBtnLabel = hasSigRev
+        ? ('今日较昨日修正 ' + (diff.deltaP50Pct >= 0 ? '+' : '') + diff.deltaP50Pct.toFixed(2) + '% · ' + (revisionDrawerOpen ? '收起原因 ▴' : '查看原因 ▾'))
+        : ('今日预测稳定 · ' + (revisionDrawerOpen ? '收起对比 ▴' : '对比昨日 ▾'));
+
+      let drawerHtml = '';
+      if (revisionDrawerOpen && diff) {
+        const dirNote = diff.directionFlipped ? ' · 方向翻转' : '';
+        const reasonsHtml = (diff.reasons && diff.reasons.length)
+          ? diff.reasons.map(r => '<li><strong>' + escHtml(r.label) + '</strong>' + escHtml(r.detail) + '</li>').join('')
+          : '<li><strong>常规日频滚动</strong>当日价格与波动率变化平缓，5 日主预测 P50 保持稳定。</li>';
+        drawerHtml = '<div class="fc-cadence-drawer">' +
+          '<div class="fc-cadence-diff-line">' +
+            '5 日主预测对比（' + escHtml(diff.comparedToAsOf) + ' → ' + escHtml(currentData.asOf) + '）：' +
+            fmtPct(diff.prevP50Pct) + ' → ' + fmtPct(diff.currP50Pct) +
+            '（Δ ' + fmtPct(diff.deltaP50Pct) + ' · 带宽变化 ' + (diff.bandWidthChangePct >= 0 ? '+' : '') + diff.bandWidthChangePct + '%' + dirNote + '）' +
+          '</div>' +
+          '<ul class="fc-cadence-reasons">' + reasonsHtml + '</ul>' +
+        '</div>';
+      }
+
+      bar.innerHTML =
+        '<div class="fc-cadence-top">' +
+          '<div class="fc-cadence-meta">' +
+            '<strong>瞬时一致 · 运行节拍</strong>' +
+            '<span class="fc-cadence-sep" aria-hidden="true">·</span>' +
+            '<span>' + sealStateText + '</span>' +
+            '<span class="fc-cadence-sep" aria-hidden="true">·</span>' +
+            '<span>最近同步 ' + escHtml(syncTs) + '</span>' +
+            (revCount > 0 ? '<span class="fc-cadence-sep" aria-hidden="true">·</span><span>显著修正 ' + revCount + ' 次</span>' : '') +
+          '</div>' +
+          '<div class="fc-cadence-actions">' +
+            (!isLT && diff ? '<button type="button" class="fc-cadence-btn ' + (hasSigRev ? 'warn' : '') + '" id="btn-toggle-rev-drawer" aria-expanded="' + (revisionDrawerOpen ? 'true' : 'false') + '" onclick="toggleRevisionDrawer()">' + escHtml(revBtnLabel) + '</button>' : '') +
+            '<button type="button" class="fc-cadence-btn" id="btn-seal-now" onclick="sealForecastNow()">' + (al?.sealedToday ? '追加手动封板' : '立即封板快照') + '</button>' +
+          '</div>' +
+        '</div>' +
+        drawerHtml;
+    }
+
+    function highlightForecastStep(h) {
+      const target = hoverPoints.find(p => p.kind === 'forecast' && p.data && p.data.h === h);
+      const ch = document.getElementById('fc-crosshair');
+      const chLine = document.getElementById('fc-ch-line');
+      const chDot = document.getElementById('fc-ch-dot');
+      if (!target || !ch || !chLine || !chDot) return;
+      ch.style.display = '';
+      chLine.setAttribute('x1', target.x.toFixed(1));
+      chLine.setAttribute('x2', target.x.toFixed(1));
+      chDot.setAttribute('cx', target.x.toFixed(1));
+      chDot.setAttribute('cy', target.y.toFixed(1));
+    }
+
+    function clearForecastHighlight() {
+      const ch = document.getElementById('fc-crosshair');
+      if (ch) ch.style.display = 'none';
+    }
+
+    function renderPlainExplain(hData) {
+      const box = document.getElementById('fc-plain-explain');
+      if (!box) return;
+      const pe = hData && hData.plainExplain;
+      if (!pe) {
+        box.style.display = 'none';
+        box.innerHTML = '';
+        return;
+      }
+      box.style.display = '';
+      const ac = hData.autoCalibration;
+      const badgeText = hData.isLongTerm
+        ? (ac ? ac.badge : '55年跨牛熊先验防过热')
+        : (ac ? ac.badge : '在线历史误差观测');
+      const badgeActive = hData.isLongTerm || Boolean(ac && (ac.applied || ac.regimeAware));
+
+      const guideHtml = (pe.chartGuide || []).map(g =>
+        '<div class="fc-pe-guide-item"><span class="fc-pe-guide-k">' + escHtml(g.visual) + '</span>' + escHtml(g.meaning) + '</div>'
+      ).join('');
+
+      const bullHtml = (pe.bullishDrivers || []).map(item =>
+        '<li><div class="fc-pe-item-title">' + escHtml(item.title) + '</div><div class="fc-pe-item-desc">' + escHtml(item.plainText) + '</div></li>'
+      ).join('');
+
+      const bearHtml = (pe.bearishRisks || []).map(item =>
+        '<li><div class="fc-pe-item-title">' + escHtml(item.title) + '</div><div class="fc-pe-item-desc">' + escHtml(item.plainText) + '</div></li>'
+      ).join('');
+
+      const w = pe.walletExample || {};
+      const watchHtml = (pe.watchSignals || []).map(sig =>
+        '<li>' + escHtml(sig) + '</li>'
+      ).join('');
+
+      box.innerHTML =
+        '<div class="fc-pe-head">' +
+          '<h3 class="fc-pe-title">白话解读：为什么这样预测？</h3>' +
+          '<span class="fc-pe-badge ' + (badgeActive ? 'active' : '') + '">' + escHtml(badgeText) + '</span>' +
+        '</div>' +
+        '<p class="fc-pe-headline">' + escHtml(pe.headline) + '</p>' +
+        '<div class="fc-pe-guide">' + guideHtml + '</div>' +
+        '<div class="fc-pe-cols">' +
+          '<div>' +
+            '<div class="fc-pe-col-title"><span class="fc-pe-dot bull"></span>支撑上涨的原因</div>' +
+            '<ul class="fc-pe-list">' + bullHtml + '</ul>' +
+          '</div>' +
+          '<div>' +
+            '<div class="fc-pe-col-title"><span class="fc-pe-dot bear"></span>压制与潜在风险</div>' +
+            '<ul class="fc-pe-list">' + bearHtml + '</ul>' +
+          '</div>' +
+        '</div>' +
+        '<div class="fc-pe-wallet">' +
+          '<div class="fc-pe-wallet-title">' + escHtml(w.title || '假如投入 1 万元的直观测算') + '</div>' +
+          '<div class="fc-pe-wallet-grid">' +
+            '<div>' + escHtml(w.expectedText || '') + '</div>' +
+            '<div>' + escHtml(w.rangeText || '') + '</div>' +
+            '<div>' + escHtml(w.drawdownText || '') + '</div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="fc-pe-foot">' +
+          '<div><strong>自动纠偏记录：</strong>' + escHtml(pe.autoCalNote || '') + '</div>' +
+          '<div><strong>什么情况这张预测会失效：</strong><ul class="fc-pe-watch-list">' + watchHtml + '</ul></div>' +
+        '</div>';
+    }
+
+    function renderSelfReflection(hData) {
+      const box = document.getElementById('fc-reflect-card');
+      if (!box) return;
+      const sr = hData && hData.selfReflection;
+      if (!sr || hData.isLongTerm) {
+        box.style.display = 'none';
+        box.innerHTML = '';
+        return;
+      }
+      box.style.display = '';
+
+      const causesHtml = (sr.errorCauses || []).map(c =>
+        '<li class="fc-ref-cause-item">' +
+          '<div class="fc-ref-cause-t sev-' + escHtml(c.severity || 'ok') + '">' + escHtml(c.title) + '</div>' +
+          '<div class="fc-ref-cause-d">' + escHtml(c.detail) + '</div>' +
+        '</li>'
+      ).join('');
+
+      const adjHtml = (sr.adjustments || []).map(a =>
+        '<div class="fc-ref-adj-row">' +
+          '<div class="fc-ref-adj-top">' +
+            '<span class="fc-ref-adj-k">' + escHtml(a.label) + '</span>' +
+            '<span class="fc-ref-adj-v">' + escHtml(a.before) + ' → ' + escHtml(a.after) + '</span>' +
+          '</div>' +
+          '<div class="fc-ref-adj-note">' + escHtml(a.note) + '</div>' +
+        '</div>'
+      ).join('');
+
+      const checksHtml = (sr.recentChecks || []).length
+        ? sr.recentChecks.map(ch =>
+            '<tr>' +
+              '<td>' + escHtml(ch.date) + '</td>' +
+              '<td>' + fmtPct(ch.predictedP50) + ' <span style="color:var(--text-3)">(' + fmtPct(ch.predictedP10) + ' ～ ' + fmtPct(ch.predictedP90) + ')</span></td>' +
+              '<td class="' + (ch.actualPct >= 0 ? 'tone-bull' : 'tone-bear') + '">' + fmtPct(ch.actualPct) + '</td>' +
+              '<td>' + fmtPct(ch.errorPct) + '</td>' +
+              '<td><span class="fc-ref-status ' + escHtml(ch.status) + '">' + escHtml(ch.statusLabel) + '</span></td>' +
+            '</tr>'
+          ).join('')
+        : '<tr><td colspan="5" style="font-family:var(--font);color:var(--text-2)">暂无已走完的实盘核对样本</td></tr>';
+
+      box.innerHTML =
+        '<div class="fc-ref-head">' +
+          '<h3 class="fc-ref-title">模型自省：近期错因复盘与本次纠偏（' + escHtml(sr.horizonDays) + ' 交易日）</h3>' +
+          '<span class="fc-ref-grade ' + escHtml(sr.credibilityGrade || 'caution') + '">' + escHtml(sr.credibilityLabel) + '</span>' +
+        '</div>' +
+        '<p class="fc-ref-summary">' + escHtml(sr.summaryLine) + '</p>' +
+        '<div class="fc-ref-boundary"><strong>使用边界与可信度说明：</strong>' + escHtml(sr.credibilityReason) + ' ' + escHtml(sr.actionBoundary) + '</div>' +
+        '<div class="fc-ref-grid">' +
+          '<div class="fc-ref-box">' +
+            '<div class="fc-ref-subhead">为什么最近会偏 <small>严格基于已兑现残差自动归因</small></div>' +
+            '<ul class="fc-ref-causes">' + causesHtml + '</ul>' +
+          '</div>' +
+          '<div class="fc-ref-box">' +
+            '<div class="fc-ref-subhead">今天模型具体改了什么 <small>纠偏前 → 纠偏后参数留痕</small></div>' +
+            '<div class="fc-ref-adj-list">' + adjHtml + '</div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="fc-ref-box">' +
+          '<div class="fc-ref-subhead">最近 ' + escHtml((sr.recentChecks || []).length) + ' 次已走完实盘复盘 <small>严格零前视（预测日 + ' + escHtml(sr.horizonDays) + ' 日均已收盘）</small></div>' +
+          '<div class="fc-audit-wrap">' +
+            '<table class="fc-ref-table">' +
+              '<thead><tr>' +
+                '<th>预测日</th>' +
+                '<th>当时原预测 P50 (P10 ～ P90)</th>' +
+                '<th>' + escHtml(sr.horizonDays) + '日实盘</th>' +
+                '<th>实盘-预测</th>' +
+                '<th>核对结果</th>' +
+              '</tr></thead>' +
+              '<tbody>' + checksHtml + '</tbody>' +
+            '</table>' +
+          '</div>' +
+        '</div>';
     }
 
     function renderChart() {
@@ -2020,23 +3510,44 @@ ${baseCss}
         hist = currentData.historyByHorizon[currentHorizon];
       } else {
         const histAll = currentData.history || [];
-        const histWindow = currentHorizon === '5' ? 35 : currentHorizon === '20' ? 50 : 60;
+        const histWindow = currentHorizon === '5' ? 15 : currentHorizon === '20' ? 40 : 60;
         hist = histAll.slice(-histWindow);
       }
       const pts = hData.points || [];
+      const rawPts = (!isLT && showRaw && Array.isArray(hData.rawPoints)) ? hData.rawPoints : [];
+      const prevOv = (!isLT && showPrevDay) ? currentAlignment?.prevDayOverlay?.[currentHorizon] : null;
+      const prevPts = prevOv?.points || [];
       const replay = (showReplay && hData.actualReplay) ? hData.actualReplay : [];
       document.getElementById('leg-replay').style.display = replay.length ? 'inline-flex' : 'none';
+      const legRaw = document.getElementById('leg-raw');
+      if (legRaw) legRaw.style.display = rawPts.length ? 'inline-flex' : 'none';
+      const legPrev = document.getElementById('leg-prev');
+      if (legPrev) legPrev.style.display = prevPts.length ? 'inline-flex' : 'none';
 
       const W = 1040, H = 400;
       const padL = 74, padR = 160, padT = 28, padB = 38;
       const innerW = W - padL - padR;
       const innerH = H - padT - padB;
 
+      const pickPrevVal = (pp) => {
+        if (currentUnit === 'usd') return pp.usdP50 != null ? pp.usdP50 : (prevOv.spotUsd * (1 + pp.p50 / 100));
+        if (currentUnit === 'cny') return pp.cnyP50 != null ? pp.cnyP50 : (prevOv.spotCny * (1 + pp.p50 / 100));
+        const curSpotUsd = Number(currentData.spot.usd || 1);
+        const ppUsd = pp.usdP50 != null ? pp.usdP50 : (prevOv.spotUsd * (1 + pp.p50 / 100));
+        return ((ppUsd - curSpotUsd) / curSpotUsd) * 100;
+      };
+
       const histVals = hist.map(pickHistVal);
       const maVals = showMa20 ? hist.map(pickMaVal).filter(v => v != null) : [];
       const futVals = [];
       for (const p of pts) {
         futVals.push(pickSeriesVal(p, 'p10'), pickSeriesVal(p, 'p90'), pickSeriesVal(p, 'p50'), pickSeriesVal(p, 'baselineP50'));
+      }
+      for (const rp of rawPts) {
+        futVals.push(pickSeriesVal(rp, 'p10'), pickSeriesVal(rp, 'p50'), pickSeriesVal(rp, 'p90'));
+      }
+      for (const pp of prevPts) {
+        futVals.push(pickPrevVal(pp));
       }
       for (const r of replay) futVals.push(pickReplayVal(r));
       for (const lv of (hData.structure || [])) {
@@ -2154,12 +3665,98 @@ ${baseCss}
         out += '<polyline fill="none" stroke="rgba(184,134,11,0.45)" stroke-width="1" stroke-dasharray="3 3" points="' + linePts('p90') + '"/>';
         out += '<polyline fill="none" stroke="rgba(184,134,11,0.45)" stroke-width="1" stroke-dasharray="3 3" points="' + linePts('p10') + '"/>';
         out += '<polyline fill="none" stroke="#64748b" stroke-width="1.3" stroke-dasharray="5 4" opacity="0.8" points="' + linePts('baselineP50') + '"/>';
+
+        // v2.9 可选叠加：纠偏前原始预测线（P50 + P10/P90 细灰虚线）
+        if (rawPts.length > 0) {
+          const rawLinePts = (key) => [[pivotX, toY(spotYVal)]]
+            .concat(rawPts.map((p, i) => [toX(pivotIdx + 1 + i), toY(pickSeriesVal(p, key))]))
+            .map(xy => xy[0].toFixed(1) + ',' + xy[1].toFixed(1)).join(' ');
+          out += '<polyline data-series="raw-p90" fill="none" stroke="#94a3b8" stroke-width="1" stroke-dasharray="2 3" opacity="0.65" points="' + rawLinePts('p90') + '"/>';
+          out += '<polyline data-series="raw-p10" fill="none" stroke="#94a3b8" stroke-width="1" stroke-dasharray="2 3" opacity="0.65" points="' + rawLinePts('p10') + '"/>';
+          out += '<polyline data-series="raw-p50" fill="none" stroke="#64748b" stroke-width="1.8" stroke-dasharray="4 3" opacity="0.88" points="' + rawLinePts('p50') + '"/>';
+        }
+
+        // v2.9 可选叠加：昨日预测虚影（从前一日收盘起点延伸至同未来日）
+        if (prevPts.length > 0 && pivotIdx >= 1) {
+          const prevStartX = toX(pivotIdx - 1);
+          const prevStartY = toY(pickHistVal(hist[pivotIdx - 1]));
+          const prevCoords = [[prevStartX, prevStartY]].concat(
+            prevPts.slice(0, Math.min(prevPts.length, futN + 1)).map((pp, i) => [
+              toX(pivotIdx + i),
+              toY(pickPrevVal(pp)),
+            ]),
+          ).map(xy => xy[0].toFixed(1) + ',' + xy[1].toFixed(1)).join(' ');
+          out += '<polyline data-series="prev-day" fill="none" stroke="#6366f1" stroke-width="1.9" stroke-dasharray="2 3" opacity="0.85" points="' + prevCoords + '"/>';
+        }
+
         out += '<polyline fill="none" stroke="#b8860b" stroke-width="2.8" stroke-linejoin="round" points="' + linePts('p50') + '"/>';
 
-        const lastP = pts[pts.length - 1];
-        const endX = toX(pivotIdx + pts.length);
-        const endY = toY(pickSeriesVal(lastP, 'p50'));
-        out += '<circle cx="' + endX.toFixed(1) + '" cy="' + endY.toFixed(1) + '" r="4.5" fill="#b8860b" stroke="#fff" stroke-width="1.5"/>';
+        // 在折线图上直接标出预测节点圆点与关键点位数值（带白色描边防与扇形带混色，防重叠排布）
+        const labelIndices = selectChartLabelIndices(currentHorizon, pts.length);
+        const labelSet = new Set(labelIndices);
+        const dotIndices = pts.length <= 12
+          ? pts.map((_, idx) => idx)
+          : labelIndices;
+
+        for (const idx of dotIndices) {
+          const p = pts[idx];
+          const cx = toX(pivotIdx + 1 + idx);
+          const cy = toY(pickSeriesVal(p, 'p50'));
+          const isEnd = idx === pts.length - 1;
+          const r = isEnd ? 4.8 : (labelSet.has(idx) ? 3.8 : 3.0);
+          out += '<circle cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="' + r + '" fill="#b8860b" stroke="#fff" stroke-width="1.5" data-forecast-h="' + p.h + '"/>';
+        }
+
+        const placedPointBoxes = [];
+        const boxesOverlap = (a, b) => !(a.x2 < b.x1 || a.x1 > b.x2 || a.y2 < b.y1 || a.y1 > b.y2);
+        const rightBound = W - padR;
+
+        for (let k = 0; k < labelIndices.length; k++) {
+          const idx = labelIndices[k];
+          const p = pts[idx];
+          const cx = toX(pivotIdx + 1 + idx);
+          const cy = toY(pickSeriesVal(p, 'p50'));
+          const isEnd = idx === pts.length - 1;
+          const txt = fmtChartVal(p, isLT);
+          const approxW = txt.length * 7.2 + 8;
+          const anchor = isEnd ? 'end' : 'middle';
+          let lx = isEnd ? Math.min(rightBound - 2, cx + 4) : cx;
+          if (!isEnd) {
+            const halfW = approxW / 2;
+            if (lx - halfW < pivotX + 4) lx = pivotX + 4 + halfW;
+            if (lx + halfW > rightBound - 2) lx = rightBound - 2 - halfW;
+          }
+
+          // 5日节点紧凑：奇偶交替上下排布（终点优先朝上）；其余周期优先上方留白，避让不压曲线
+          const preferBelow = (pts.length <= 5) ? ((pts.length - 1 - idx) % 2 === 1) : false;
+          const candOffsets = (pts.length <= 5)
+            ? (preferBelow ? [19, -12, 30, -23] : [-12, -23, 19, 30])
+            : [-12, -22, 19, 29];
+          let chosenY = null;
+          let chosenBox = null;
+          for (const dy of candOffsets) {
+            const ly = cy + dy;
+            if (ly < padT + 12 || ly > H - padB - 6) continue;
+            const bx1 = anchor === 'end' ? (lx - approxW) : (lx - approxW / 2);
+            const bx2 = anchor === 'end' ? lx : (lx + approxW / 2);
+            const box = { x1: bx1 - 2, x2: bx2 + 2, y1: ly - 11, y2: ly + 3 };
+            const collides = placedPointBoxes.some(b => boxesOverlap(box, b));
+            if (!collides) {
+              chosenY = ly;
+              chosenBox = box;
+              break;
+            }
+          }
+          if (chosenY == null) {
+            chosenY = Math.max(padT + 12, Math.min(H - padB - 6, cy + (preferBelow ? 18 : -11)));
+            const bx1 = anchor === 'end' ? (lx - approxW) : (lx - approxW / 2);
+            const bx2 = anchor === 'end' ? lx : (lx + approxW / 2);
+            chosenBox = { x1: bx1 - 2, x2: bx2 + 2, y1: chosenY - 11, y2: chosenY + 3 };
+          }
+          placedPointBoxes.push(chosenBox);
+
+          out += '<text data-forecast-label="' + p.h + '" x="' + lx.toFixed(1) + '" y="' + chosenY.toFixed(1) + '" text-anchor="' + anchor + '" fill="' + (isEnd ? '#854d0e' : '#78350f') + '" font-size="' + (isEnd ? '11' : '10.2') + '" font-weight="' + (isEnd ? '700' : '600') + '" font-family="var(--mono)" stroke="#ffffff" stroke-width="3.4" stroke-linejoin="round" paint-order="stroke">' + escHtml(txt) + '</text>';
+        }
       }
 
       // 可选：叠加事后真实走势（历史日复盘）
@@ -2172,10 +3769,15 @@ ${baseCss}
         out += '<circle cx="' + toX(pivotIdx + lastR.h).toFixed(1) + '" cy="' + toY(pickReplayVal(lastR)).toFixed(1) + '" r="4" fill="#16a34a" stroke="#fff" stroke-width="1.5"/>';
       }
 
-      // 今日垂直分割线 & 基准圆点
+      // 今日垂直分割线 & 基准圆点（顶部同步标出当前基准价位）
+      const spotHeadTxt = currentUnit === 'usd'
+        ? ('$' + Number(currentData.spot.usd).toFixed(isLT ? 0 : 1))
+        : currentUnit === 'cny'
+          ? ('¥' + Number(currentData.spot.cny).toFixed(isLT ? 0 : 1))
+          : '0.0%';
       out += '<line x1="' + pivotX.toFixed(1) + '" y1="' + padT + '" x2="' + pivotX.toFixed(1) + '" y2="' + (H - padB) + '" stroke="#0f172a" stroke-width="1.2" stroke-dasharray="4 3" opacity="0.5"/>';
       out += '<circle cx="' + pivotX.toFixed(1) + '" cy="' + toY(spotYVal).toFixed(1) + '" r="4.5" fill="#0f172a" stroke="#fff" stroke-width="1.8"/>';
-      out += '<text x="' + pivotX.toFixed(1) + '" y="' + (padT - 9) + '" text-anchor="middle" fill="#0f172a" font-size="11" font-weight="700">' + (isLT ? ('当前 ' + escHtml(currentData.asOf.slice(0, 7))) : ('今天 ' + escHtml(currentData.asOf.slice(5)))) + '</text>';
+      out += '<text x="' + pivotX.toFixed(1) + '" y="' + (padT - 9) + '" text-anchor="middle" fill="#0f172a" font-size="11" font-weight="700" font-family="var(--mono)">' + (isLT ? ('当前 ' + escHtml(currentData.asOf.slice(0, 7))) : ('今天 ' + escHtml(currentData.asOf.slice(5)))) + ' · ' + escHtml(spotHeadTxt) + '</text>';
 
       // X 轴时间刻度（长期模式显示真实 YYYY-MM，日线模式显示 MM-DD 与 T+N日）
       const midFutIdx = Math.ceil(futN / 2);
@@ -2278,14 +3880,14 @@ ${baseCss}
             ? ((p.ym || ('+' + p.h + '月')) + ' (第' + p.h + '月)')
             : ('未来第 ' + p.h + ' 交易日');
           let html =
-            '<div class="fc-tooltip-head"><span>' + escHtml(headTitle) + '</span><span>预测分布</span></div>' +
-            '<div class="fc-tooltip-row"><span>主预测 (P50)</span><strong class="' + (p.p50 >= 0 ? 'tone-bull' : 'tone-bear') + '">' + fmtVal(p.usd.p50, p.cny.p50, p.p50, false) + ' (' + fmtPct(p.p50) + ')</strong></div>';
+            '<div class="fc-tooltip-head"><span>' + escHtml(headTitle) + '</span><span>预测参考</span></div>' +
+            '<div class="fc-tooltip-row"><span>最可能落点 (P50)</span><strong class="' + (p.p50 >= 0 ? 'tone-bull' : 'tone-bear') + '">' + fmtVal(p.usd.p50, p.cny.p50, p.p50, false) + ' (' + fmtPct(p.p50) + ')</strong></div>';
           if (best.isLT && p.cagrP50 != null && p.h >= 6) {
-            html += '<div class="fc-tooltip-row"><span>隐含年化 (CAGR)</span><strong>' + fmtPct(p.cagrP50) + '</strong></div>';
+            html += '<div class="fc-tooltip-row"><span>折合每年涨跌 (年化)</span><strong>' + fmtPct(p.cagrP50) + '</strong></div>';
           }
           html +=
-            '<div class="fc-tooltip-row"><span>核心区间 (P25–P75)</span><strong>' + fmtVal(p.usd.p25, p.cny.p25, p.p25, true) + ' ～ ' + fmtVal(p.usd.p75, p.cny.p75, p.p75, true) + '</strong></div>' +
-            '<div class="fc-tooltip-row"><span>极端区间 (P10–P90)</span><strong>' + fmtVal(p.usd.p10, p.cny.p10, p.p10, true) + ' ～ ' + fmtVal(p.usd.p90, p.cny.p90, p.p90, true) + '</strong></div>';
+            '<div class="fc-tooltip-row"><span>常见范围 (50%概率)</span><strong>' + fmtVal(p.usd.p25, p.cny.p25, p.p25, true) + ' ～ ' + fmtVal(p.usd.p75, p.cny.p75, p.p75, true) + '</strong></div>' +
+            '<div class="fc-tooltip-row"><span>较大波动 (80%概率)</span><strong>' + fmtVal(p.usd.p10, p.cny.p10, p.p10, true) + ' ～ ' + fmtVal(p.usd.p90, p.cny.p90, p.p90, true) + '</strong></div>';
           if (best.replay) {
             const r = best.replay;
             html += '<div class="fc-tooltip-row" style="border-top:0.5px solid var(--hairline);padding-top:4px;margin-top:5px"><span>事后实盘 (' + escHtml(best.isLT ? r.date : r.date.slice(5)) + ')</span><strong class="tone-bull">' + fmtVal(r.usd, r.cny, r.pct, false) + ' (' + fmtPct(r.pct) + ')</strong></div>';
@@ -2327,4 +3929,8 @@ ${baseCss}
 </html>`;
 }
 
-module.exports = { renderForecastPage };
+module.exports = {
+  renderForecastPage,
+  selectChartLabelIndices,
+  selectTableMilestoneIndices,
+};

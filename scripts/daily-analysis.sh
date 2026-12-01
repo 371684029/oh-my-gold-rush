@@ -32,6 +32,9 @@ set -e
 # 产出主力监测日报（纯本地计算，秒级）
 node "$PROJECT_DIR/dist/index.js" flow --md >> "$LOG_FILE" 2>&1 || true
 
+# v2.9: AI 日报落盘后立即冻结写入不可篡改预测封板快照（Append-Only）
+node "$PROJECT_DIR/dist/index.js" forecast --seal --type ai >> "$LOG_FILE" 2>&1 || true
+
 if [ $EXIT_CODE -eq 0 ]; then
   echo "[$(date '+%Y-%m-%d %H:%M:%S')] ✅ 分析完成" >> "$LOG_FILE" 2>&1
 else

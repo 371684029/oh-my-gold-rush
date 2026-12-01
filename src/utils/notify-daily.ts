@@ -7,6 +7,12 @@ import { sendWebhook, type NotifyLevel } from './webhook-notify.js';
 import type { RunManifest } from './run-manifest.js';
 import { getDb } from '../db/index.js';
 import { ReportsRepo } from '../db/reports.js';
+import { GoldPricesRepo } from '../db/gold-prices.js';
+import { forwardReturnPct } from './forward-return.js';
+import { predictDirectionFromScore, isHit } from './decision-thresholds.js';
+import { evaluateCalibrationDrift, type DriftReportSample } from './calibration-drift.js';
+import { getForecastLedgerPath, readSealedSnapshots } from './forecast-ledger.js';
+import { getFeedbackLedgerPath, readFeedbackLedgerFile } from './feedback-ledger.js';
 
 export interface NotifyResult {
   sent: boolean;
@@ -102,8 +108,55 @@ export async function notifyDailyResult(exitCode: number): Promise<NotifyResult>
     lines.push(manifest.judgeVerdict.summary.slice(0, 120));
   }
 
+  // V28-03: 每日巡检校准漂移，命中红线时主动升档 warn 并推送 Webhook 告警
+  let driftTriggered = false;
+  try {
+    const reportsRepo = new ReportsRepo(db);
+    const pricesRepo = new GoldPricesRepo(db);
+    const recentRows = [...reportsRepo.getRecent(45)]
+      .filter(r => r.date < today)
+      .sort((a, b) => a.date.localeCompare(b.date));
+    const reportSamples: DriftReportSample[] = [];
+    for (const r of recentRows) {
+      const fwd = forwardReturnPct(pricesRepo, r.date, 5, { allowPartial: false });
+      if (fwd == null) continue;
+      reportSamples.push({ date: r.date, hit: isHit(predictDirectionFromScore(r.overallScore), fwd) });
+    }
+    const drift = evaluateCalibrationDrift({ reportSamples });
+    if (drift.triggered) {
+      driftTriggered = true;
+      level = 'warn';
+      if (title === 'GoldRush 每日分析完成') {
+        title = 'GoldRush 校准漂移告警';
+      }
+      lines.push('');
+      lines.push(...drift.webhookLines);
+    }
+  } catch { /* ignore drift check failure so main notification never breaks */ }
+
+  // V29-06: 若最新封板触发重大走势修正（方向翻转或 |ΔP50| ≥ 1.0%）或反馈闭环刚解除/开启漂移警戒，附带一行摘要
+  let forecastMajorRevision = false;
+  try {
+    const docsDir = path.resolve(process.cwd(), 'docs');
+    const snaps = readSealedSnapshots(getForecastLedgerPath(docsDir));
+    const latestSnap = snaps.length ? snaps[snaps.length - 1] : null;
+    if (latestSnap && latestSnap.asOfDate === today && latestSnap.revisionDiff?.major) {
+      forecastMajorRevision = true;
+      const rd = latestSnap.revisionDiff;
+      const reasonTxt = rd.reasons.map(r => r.label).join(' / ') || '最新收盘重算';
+      lines.push(`📐 走势预测重大修正（5日）：${rd.prevP50Pct >= 0 ? '+' : ''}${rd.prevP50Pct}% → ${rd.currP50Pct >= 0 ? '+' : ''}${rd.currP50Pct}%（Δ ${rd.deltaP50Pct >= 0 ? '+' : ''}${rd.deltaP50Pct}%${rd.directionFlipped ? ' · 方向翻转' : ''} · ${reasonTxt}）`);
+    }
+    const fbEvents = readFeedbackLedgerFile(getFeedbackLedgerPath(docsDir));
+    const todayFb = [...fbEvents].reverse().find(e => e.date === today && (e.category === 'drift_resolved' || e.category === 'drift_alert'));
+    if (todayFb) {
+      lines.push(`🔄 反馈闭环状态变更：${todayFb.categoryLabel}（${todayFb.triggerSummary}）`);
+    }
+  } catch { /* ignore non-critical forecast ledger read error */ }
+
   const shouldSend =
     level === 'warn'
+    || driftTriggered
+    || forecastMajorRevision
     || alerts.notifyOnSuccess
     || (delta != null && Math.abs(delta) >= alerts.scoreSwingThreshold);
 

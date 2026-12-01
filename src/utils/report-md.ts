@@ -225,6 +225,13 @@ export function formatReportMarkdown(
   } else if (cal?.systematicBias === '样本不足') {
     lines.push(`- 校准参考：样本不足（${na(cal.sampleSize)} 条），分数未经统计修正`);
   }
+  const ac = overall?.adaptiveCalibration;
+  if (ac && ac.applied) {
+    const dualPart = ac.dualTrackBlend?.applied
+      ? `；双体系可靠度融合参考分 **${ac.dualTrackBlend.adaptiveScore}/100**（LLM ${Math.round(ac.dualTrackBlend.llmWeight * 100)}% + 量化 ${Math.round(ac.dualTrackBlend.quantWeight * 100)}%）`
+      : '';
+    lines.push(`- 🛠️ **在线自动纠偏**：${ac.plainReason}${dualPart}`);
+  }
   if (overall?.quantScore !== undefined) {
     const diff = (overall.score ?? 0) - overall.quantScore;
     const absDiff = Math.abs(diff);

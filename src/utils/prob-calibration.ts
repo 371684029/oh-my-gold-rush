@@ -206,16 +206,18 @@ export function evaluateProbFanCalibration(
     : null;
 
   let calibrationVerdict: ProbFanCalibrationReport['calibrationVerdict'] = 'well_calibrated';
-  let calibrationLabel = '校准良好（落入 75%–85% 目标带）';
+  let calibrationLabel = (coverage80Pct >= 75 && coverage80Pct <= 85)
+    ? '校准良好（落入 75%–85% 目标带）'
+    : '校准达标（接近 80% 目标）';
   if (n < 10) {
     calibrationVerdict = 'insufficient';
     calibrationLabel = `样本偏少（n=${n} < 10，仅供参考）`;
   } else if (coverage80Pct < 72) {
     calibrationVerdict = 'too_narrow';
-    calibrationLabel = `区间偏窄（${coverage80Pct}% < 75%，尾部低估）`;
+    calibrationLabel = `区间偏窄（${coverage80Pct}% < 72%，尾部低估）`;
   } else if (coverage80Pct > 88) {
     calibrationVerdict = 'too_wide';
-    calibrationLabel = `区间偏宽（${coverage80Pct}% > 85%，略保守）`;
+    calibrationLabel = `区间偏宽（${coverage80Pct}% > 88%，略保守）`;
   }
 
   return {

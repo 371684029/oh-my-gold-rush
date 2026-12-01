@@ -19,6 +19,9 @@ import { makeDimensionItem, type EightDimensionProfile } from '../utils/eight-di
 import { auditNewsVeracity, type NewsItemInput, type MarketVerificationSnapshot } from '../utils/news-veracity.js';
 import { resolveOverallScore, enforceOverallScore } from '../utils/overall-score.js';
 import { applyCalibrationScore, directionFromScore } from '../utils/calibration-adjust.js';
+import { computeAdaptiveReportCalibration, type AdaptiveReportCalibrationResult } from '../utils/auto-calibration.js';
+import { computeRollingFactorDecay } from '../utils/factor-ic.js';
+import { forwardReturnPct } from '../utils/forward-return.js';
 import { adjustScoreWithRebuttal } from '../utils/rebuttal-score.js';
 import { scoreBucketRange } from '../utils/score-buckets.js';
 import { countConsecutiveDirectionDays } from '../utils/consecutive-direction.js';
@@ -181,8 +184,8 @@ export class OrchestratorAgent extends BaseAgent {
     }
 
     const calAdjust = applyCalibrationScore(initialScore, calibrationContext);
-    const displayScore = calAdjust.calibratedScore;
-    const displayDirection = directionFromScore(displayScore);
+    let displayScore = calAdjust.calibratedScore;
+    let displayDirection = directionFromScore(displayScore);
 
     // 纯量化评分（与 LLM 评分并行，独立可复现；因子明细写入报告）
     let quantScore: number | undefined;
@@ -190,10 +193,12 @@ export class OrchestratorAgent extends BaseAgent {
     let quantCoverage: number | undefined;
     let quantMissingFactors: string[] | undefined;
     let quantStaleFactors: string[] | undefined;
+    let quantDecayedFactors: string[] | undefined;
     let sortedCloses: number[] = [];
     let latestFlowSignal: InstitutionalSignal | undefined;
     try {
       const pricesRepo = new GoldPricesRepo(db);
+      const reportsRepo = new ReportsRepo(db);
       const recentRecords = pricesRepo.getRecent(120);
       const closes = forwardFillCloses(recentRecords);
       sortedCloses = closes.filter((v): v is number => v != null);
@@ -203,6 +208,11 @@ export class OrchestratorAgent extends BaseAgent {
       latestFlowSignal = computeInstitutionalSignal(
         marketData?.london?.price?.value ?? null,
       );
+      // V28-02: 严格因果计算历史报告连续两窗滚动 IC 衰减乘数（只看当日之前已走完样本）
+      const todayCutoff = new Date().toISOString().slice(0, 10);
+      const decayReport = computeRollingFactorDecay(reportsRepo.getRecent(120), pricesRepo, {
+        asOfDate: todayCutoff,
+      });
       const quantResult = computeQuantScore({
         closes: sortedCloses,
         dxy: dxySeries.values.length >= 20 ? dxySeries.values : undefined,
@@ -215,15 +225,60 @@ export class OrchestratorAgent extends BaseAgent {
           us10y: us10ySeries.ageDays,
           tips: tipsSeries.ageDays,
         },
+        weightMultipliers: decayReport.decayedKeys.length > 0 ? decayReport.multipliers : undefined,
       });
       quantScore = quantResult.score;
       quantFactors = quantResult.factors;
       quantCoverage = quantResult.coverage;
       quantMissingFactors = quantResult.missingFactors;
       quantStaleFactors = quantResult.staleFactors;
+      quantDecayedFactors = quantResult.decayedFactors;
     } catch {
       quantScore = undefined;
       quantFactors = undefined;
+    }
+
+    // v2.7 在线自动纠偏：结合分桶偏移 + 近 60 天全局滚动方向偏差 + 近 90 天双体系（LLM vs 量化）历史可靠度
+    let adaptiveCalibration: AdaptiveReportCalibrationResult | undefined;
+    try {
+      const pricesRepo = new GoldPricesRepo(db);
+      const reportsRepo = new ReportsRepo(db);
+      const recent60 = reportsRepo.getRecent(60);
+      let residualSum = 0;
+      let residualN = 0;
+      for (const r of recent60) {
+        const ret5 = forwardReturnPct(pricesRepo, r.date, 5, { allowPartial: false });
+        if (ret5 == null) continue;
+        const expectedUpProb = Math.max(0.15, Math.min(0.85, r.overallScore / 100));
+        const actualUp = ret5 > 0.1 ? 1 : ret5 < -0.1 ? 0 : 0.5;
+        residualSum += actualUp - expectedUpProb;
+        residualN++;
+      }
+      const rollingWinRateResidual = residualN >= 10 ? residualSum / residualN : null;
+      const dualStats = calibrationRepo.computeDualTrackHitStats(90, 5);
+
+      adaptiveCalibration = computeAdaptiveReportCalibration({
+        rawScore: initialScore,
+        bucketOffset: calAdjust.offset,
+        rollingWinRateResidual,
+        rollingSampleSize: residualN,
+        dualTrack: quantScore != null
+          ? {
+              quantScore,
+              llmHits: dualStats.llmHits,
+              llmTotal: dualStats.llmTotal,
+              quantHits: dualStats.quantHits,
+              quantTotal: dualStats.quantTotal,
+            }
+          : null,
+      });
+
+      if (adaptiveCalibration.totalOffset !== calAdjust.offset) {
+        displayScore = adaptiveCalibration.calibratedScore;
+        displayDirection = directionFromScore(displayScore);
+      }
+    } catch {
+      adaptiveCalibration = undefined;
     }
 
     // 装配 v2.4 八维全景（三基 + 五专），纯本地合成、零额外 LLM 调用
@@ -667,6 +722,8 @@ ${horizon === 'short' ? '仅短期视角' : horizon === 'mid' ? '仅中长期视
         quantCoverage,
         quantMissingFactors,
         quantStaleFactors,
+        quantDecayedFactors,
+        adaptiveCalibration,
         calibration: {
           ...(calibrationContext ?? {
             scoreRange: 'N/A',
@@ -675,10 +732,10 @@ ${horizon === 'short' ? '仅短期视角' : horizon === 'mid' ? '仅中长期视
             systematicBias: '样本不足',
             sampleSize: 0,
           }),
-          rawScore: calAdjust.rawScore,
-          calibrationOffset: calAdjust.offset,
-          calibrationApplied: calAdjust.applied,
-          calibrationReason: calAdjust.reason,
+          rawScore: adaptiveCalibration?.rawScore ?? calAdjust.rawScore,
+          calibrationOffset: adaptiveCalibration?.totalOffset ?? calAdjust.offset,
+          calibrationApplied: adaptiveCalibration?.applied ?? calAdjust.applied,
+          calibrationReason: adaptiveCalibration?.applied ? adaptiveCalibration.plainReason : calAdjust.reason,
         },
       },
     };

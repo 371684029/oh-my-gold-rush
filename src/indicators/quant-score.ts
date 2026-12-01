@@ -59,7 +59,15 @@ export interface QuantScoreParams {
    * 避免 FRED 中断时把两周前的实际利率当成今天的信号。
    */
   macroAgeDays?: { dxy?: number | null; us10y?: number | null; tips?: number | null };
+  /**
+   * V28-02 可选因子滚动 IC 降权乘数（如 `{ rsi: 0.5 }`）。
+   * 仅作用于名义权重 > 0 的因子，降权后保底 >= MIN_DECAYED_FACTOR_WEIGHT（不归零），再重归一。
+   */
+  weightMultipliers?: Record<string, number>;
 }
+
+/** V28-02 降权后最低保底名义权重（防止有效慢变量因短期噪音被完全归零） */
+export const MIN_DECAYED_FACTOR_WEIGHT = 0.02;
 
 export interface QuantScoreResult {
   score: number;
@@ -74,6 +82,8 @@ export interface QuantScoreResult {
   missingFactors: string[];
   /** 因数据过期被剔除的因子 key */
   staleFactors: string[];
+  /** V28-02 因连续两期滚动 IC <= 0 被温和降权的因子 key */
+  decayedFactors?: string[];
 }
 
 // ============================================================
@@ -365,6 +375,21 @@ export function computeQuantScore(params: QuantScoreParams): QuantScoreResult {
   }
   if (eventScore != null && w('event_heat') > 0) factors.event_heat = eventHeatFactor(eventScore);
 
+  // V28-02: 应用因子滚动 IC 温和降权（带保底权重不归零，随后重归一）
+  const decayedFactors: string[] = [];
+  const mults = params.weightMultipliers;
+  if (mults && typeof mults === 'object') {
+    for (const [key, f] of Object.entries(factors)) {
+      if (!f || f.weight <= 0) continue;
+      const rawMult = mults[key];
+      if (typeof rawMult === 'number' && Number.isFinite(rawMult) && rawMult < 0.999) {
+        const clampedMult = clamp(rawMult, 0.25, 1.0);
+        f.weight = Math.round(Math.max(MIN_DECAYED_FACTOR_WEIGHT, f.weight * clampedMult) * 10000) / 10000;
+        decayedFactors.push(key);
+      }
+    }
+  }
+
   const { score, coverage } = normalizeFactors(factors);
 
   return {
@@ -374,6 +399,7 @@ export function computeQuantScore(params: QuantScoreParams): QuantScoreResult {
     coverage,
     missingFactors,
     staleFactors,
+    ...(decayedFactors.length > 0 ? { decayedFactors } : {}),
   };
 }
 

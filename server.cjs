@@ -37,7 +37,11 @@ const {
 const { renderProbPathPanel } = require('./web/prob-path-panel.cjs');
 const { renderAppTabs } = require('./web/nav-tabs.cjs');
 const { loadDailyForecastDataset, loadMonthlyForecastDataset } = require('./web/forecast-data.cjs');
-const { buildDailyGoldForecast, buildDailyForecastArchive } = require('./web/forecast-engine.cjs');
+const {
+  buildDailyGoldForecast,
+  buildDailyForecastArchive,
+  buildForecastAlignmentContext,
+} = require('./web/forecast-engine.cjs');
 const { renderForecastPage } = require('./web/forecast-page.cjs');
 const {
   createDocsIndexCache,
@@ -45,7 +49,18 @@ const {
   extractFileMonth,
   renderMonthFilterBar,
 } = require('./web/docs-index.cjs');
-const { buildForecastScorecard } = require('./web/forecast-scorecard.cjs');
+const {
+  buildForecastScorecard,
+  clearScorecardCache,
+  renderDriftBannerHtml,
+} = require('./web/forecast-scorecard.cjs');
+const {
+  getForecastLedgerPath,
+  readSealedSnapshots,
+  buildForecastSnapshotRecord,
+  appendSealedSnapshot,
+} = require('./web/forecast-ledger.cjs');
+const { buildReportPlainDigest } = require('./web/report-plain-digest.cjs');
 const {
   syncMarketData,
   readSyncMeta,
@@ -1270,11 +1285,68 @@ function extractFileDate(filename) {
   return m ? m[1] : '';
 }
 
+function getCurrentDriftAlert() {
+  try {
+    const records = loadDailyForecastDataset(DOCS_DIR);
+    if (!Array.isArray(records) || records.length < 30) return null;
+    const sc = buildForecastScorecard(records, buildDailyGoldForecast, { docsDir: DOCS_DIR });
+    return sc?.driftAlert ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function buildPlainDigestForIndexInfo(info, predictionStats, driftAlert) {
+  const dual = listDualScores(info);
+  const gateLevel = info.qualityGate
+    ? (info.qualityGate.actionable === false ? 'red' : info.qualityGate.level === 'yellow' ? 'yellow' : 'green')
+    : 'green';
+  return buildReportPlainDigest({
+    score: info.score ?? null,
+    quantScore: dual?.quant ?? null,
+    dualConflict: Boolean(dual?.conflict),
+    gateLevel,
+    posPct: info.positionRec?.targetPct ?? null,
+    posMode: info.positionRec?.label ?? null,
+    londonUsd: info.meta?.market?.londonUsd ?? null,
+    trackStats: predictionStats ? {
+      llmHitPct: predictionStats.llm?.hitRate ?? null,
+      llmSamples: predictionStats.llm?.total ?? null,
+      quantHitPct: predictionStats.quant?.hitRate ?? null,
+      quantSamples: predictionStats.quant?.total ?? null,
+    } : null,
+    driftLevel: driftAlert?.level ?? 'healthy',
+    driftSummary: driftAlert?.triggered ? driftAlert.bannerDetail : null,
+  });
+}
+
+function renderArticlePlainDigestCard(digest) {
+  if (!digest || !Array.isArray(digest.fourQuestions)) return '';
+  const itemsHtml = digest.fourQuestions.map(q => `<div class="pd-item">
+      <div class="pd-q">${esc(q.question)}</div>
+      <div class="pd-verdict tone-${esc(q.tone || 'neutral')}">${esc(q.verdict)}</div>
+      <p class="pd-detail">${esc(q.detail)}</p>
+    </div>`).join('');
+  return `<section class="plain-digest-card" id="plain-digest-card" aria-label="30秒小白读懂版">
+    <div class="pd-head">
+      <div class="pd-title-wrap">
+        <h2 class="pd-title">30 秒小白读懂版</h2>
+        <p class="pd-sub">无需金融术语 · 四个问题直接看清今天该怎么应对</p>
+      </div>
+      <button type="button" class="pd-toggle-btn" id="btn-toggle-plain-digest" aria-expanded="true" aria-controls="plain-digest-body">收起</button>
+    </div>
+    <div class="pd-body" id="plain-digest-body">
+      <div class="pd-grid">${itemsHtml}</div>
+    </div>
+  </section>`;
+}
+
 // ===== 文件列表页（含搜索过滤排序） =====
 
 function renderIndex(fileInfos) {
   const analysesRaw = fileInfos.filter(i => i.kind === 'analysis');
   const predictionStats = loadPredictionStats();
+  const driftAlert = getCurrentDriftAlert();
   const analyses = attachPredictionOutcomes(attachNeighborDeltas(analysesRaw), predictionStats);
   const digests = fileInfos.filter(i => i.kind === 'digest');
   const reflects = fileInfos.filter(i => i.kind === 'reflect');
@@ -1288,6 +1360,8 @@ function renderIndex(fileInfos) {
   const deltaLine = (info) => renderListDeltaHtml(info.listDelta || info.dayDelta, esc);
   const outcomeLine = (info) => renderListOutcomeHtml(info.outcome, esc);
   const posChip = (info) => renderListPosHtml(info.positionRec, esc);
+
+  const latestPlainDigest = latest ? buildPlainDigestForIndexInfo(latest, predictionStats, driftAlert) : null;
 
   const heroHtml = latest ? `<a href="/${latest.filename}" class="hero-card dir-${latest.direction || 'neutral'} ${latest.qualityGate && !latest.qualityGate.actionable ? 'hero-blocked' : ''} ${(latest.listDelta || latest.dayDelta)?.skipFineRead ? 'hero-skip' : ''}">
     <div class="hero-badge">最新研判 ${qualityDot(latest.qualityGate)}</div>
@@ -1303,6 +1377,7 @@ function renderIndex(fileInfos) {
       ${latest.calibration && (latest.calibration.sample == null || latest.calibration.sample < CALIBRATION_SAMPLE_WARN)
         ? `<div class="hero-sample-warn">⚠️ 校准样本不足${latest.calibration.sample != null ? `（${latest.calibration.sample}）` : ''}</div>` : ''}
       <div class="hero-dims">${latest.dims.map(d => `<span class="dim-tag">${d.name.slice(0, 2)} ${d.score}</span>`).join('')}</div>
+      ${latestPlainDigest ? `<div class="hero-plain-line"><strong>白话速览：</strong>${esc(latestPlainDigest.oneLineSummary)}</div>` : ''}
     </div>
     <div class="hero-arrow">→</div>
   </a>` : '';
@@ -1312,7 +1387,8 @@ function renderIndex(fileInfos) {
     const verdictHtml = info.qualityGate && !info.qualityGate.actionable
       ? `<div class="rc-verdict"><span class="verdict-chip" style="color:#6b7280;background:rgba(0,0,0,0.04);border-color:rgba(0,0,0,0.1)">🔴 数据不可用 · 勿据此加减仓</span></div>`
       : (info.advice ? `<div class="rc-verdict">${renderCardVerdict(info.score, info.direction)}</div>` : `<div class="rc-snippet muted">${esc(info.filename)}</div>`);
-    const search = buildCardSearchBlob(info);
+    const plainDigest = buildPlainDigestForIndexInfo(info, predictionStats, null);
+    const search = `${buildCardSearchBlob(info)} ${plainDigest.oneLineSummary}`;
     const monthTag = extractFileMonth(info.filename || info.dateLabel);
     return `<a href="/${info.filename}" class="report-card dir-${info.direction || 'neutral'}" data-month="${esc(monthTag)}" data-search="${esc(search)}" data-score="${info.score ?? ''}" data-quant="${listDualScores(info)?.quant ?? ''}">
       <div class="rc-score"><span class="rc-score-top">${scoreBadge(info.score)}${qualityDot(info.qualityGate)}</span>${quantBadge(info)}</div>
@@ -1322,6 +1398,7 @@ function renderIndex(fileInfos) {
         ${deltaLine(info)}
         ${outcomeLine(info)}
         ${verdictHtml}
+        <div class="rc-plain-line">${esc(plainDigest.oneLineSummary)}</div>
         <div class="rc-meta">${mtimeStr}</div>
       </div>
     </a>`;
@@ -1434,6 +1511,7 @@ function renderIndex(fileInfos) {
       <h1>GoldRush</h1>
       <p class="subtitle">一眼看懂 · 分数 · 概率 · 定投建议</p>
     </header>
+    ${renderDriftBannerHtml(driftAlert, '/forecast#fc-scorecard-panel')}
 
     <div class="stats">
       <div class="stat-card"><div class="num gold">${total}</div><div class="label">报告</div></div>
@@ -1603,6 +1681,31 @@ function renderArticle(mdFilename, rawMarkdown) {
   const advice = adviceFromMeta(meta)
     || resolveAdvice(scoreInfo, qualityGate, dualScore, positionRec);
 
+  // V28-05: 文章页顶部默认展开「30 秒小白读懂版」四问卡片
+  const driftAlert = kind === 'analysis' ? getCurrentDriftAlert() : null;
+  const plainDigestHtml = kind === 'analysis'
+    ? renderArticlePlainDigestCard(buildReportPlainDigest({
+        score: scoreInfo?.score ?? null,
+        quantScore: quantInfo?.score ?? null,
+        dualConflict: Boolean(dualScore?.conflict),
+        gateLevel: qualityGate
+          ? (qualityGate.actionable === false ? 'red' : qualityGate.level === 'yellow' ? 'yellow' : 'green')
+          : 'green',
+        posPct: positionRec?.targetPct ?? null,
+        posMode: positionRec?.label ?? null,
+        londonUsd: meta?.market?.londonUsd ?? null,
+        actionHint: advice?.action ?? null,
+        trackStats: predictionStats ? {
+          llmHitPct: predictionStats.llm?.hitRate ?? null,
+          llmSamples: predictionStats.llm?.total ?? null,
+          quantHitPct: predictionStats.quant?.hitRate ?? null,
+          quantSamples: predictionStats.quant?.total ?? null,
+        } : null,
+        driftLevel: driftAlert?.level ?? 'healthy',
+        driftSummary: driftAlert?.triggered ? driftAlert.bannerDetail : null,
+      }))
+    : '';
+
   // 三期决策条 + 八维全景条置于文章顶部
   const horizonStripHtml = kind === 'analysis' ? renderHorizonStrip(rawMarkdown, meta) : '';
   const dim8StripHtml = kind === 'analysis' ? renderEightDimensionsStrip(meta?.dimensions) : '';
@@ -1723,6 +1826,7 @@ function renderArticle(mdFilename, rawMarkdown) {
     </aside>
     <div class="article-main">
       ${flowDashboardHtml}
+      ${plainDigestHtml}
       ${horizonStripHtml}
       ${dim8StripHtml}
       ${probPathHtml}
@@ -1775,6 +1879,36 @@ function renderArticle(mdFilename, rawMarkdown) {
       document.getElementById('btn-expand-all')?.addEventListener('click', () => setAll(true));
       document.getElementById('btn-collapse-all')?.addEventListener('click', () => setAll(false));
       document.getElementById('btn-reset-collapse')?.addEventListener('click', resetDefault);
+
+      // V28-05: 「30 秒小白读懂版」默认展开 + 一键收起/展开记忆
+      (function initPlainDigestToggle() {
+        const PD_KEY = 'goldrush-plain-digest-collapsed';
+        const btn = document.getElementById('btn-toggle-plain-digest');
+        const body = document.getElementById('plain-digest-body');
+        if (!btn || !body) return;
+        const applyState = (collapsed) => {
+          if (collapsed) {
+            body.setAttribute('hidden', '');
+            btn.setAttribute('aria-expanded', 'false');
+            btn.textContent = '展开';
+          } else {
+            body.removeAttribute('hidden');
+            btn.setAttribute('aria-expanded', 'true');
+            btn.textContent = '收起';
+          }
+        };
+        try {
+          if (localStorage.getItem(PD_KEY) === '1') applyState(true);
+        } catch (_) {}
+        btn.addEventListener('click', () => {
+          const nextCollapsed = !body.hasAttribute('hidden');
+          applyState(nextCollapsed);
+          try {
+            if (nextCollapsed) localStorage.setItem(PD_KEY, '1');
+            else localStorage.removeItem(PD_KEY);
+          } catch (_) {}
+        });
+      })();
 
       // TOC：打开对应章节并滚动
       document.querySelectorAll('.toc-link').forEach(a => {
@@ -1830,12 +1964,23 @@ const server = http.createServer((req, res) => {
       const rawDate = url.searchParams.get('date');
       const reqDate = rawDate && isIsoDate(rawDate) ? rawDate : undefined;
       const forecast = buildDailyGoldForecast(records, reqDate, monthlyRecords);
+      const snapshots = readSealedSnapshots(getForecastLedgerPath(DOCS_DIR));
+      const alignmentContext = buildForecastAlignmentContext(records, forecast, snapshots);
       const allDates = records.map(r => r.date);
       const archive = buildDailyForecastArchive(records, 18);
       const syncMeta = readSyncMeta(DOCS_DIR);
-      const scorecard = buildForecastScorecard(records, buildDailyGoldForecast);
+      const scorecard = buildForecastScorecard(records, buildDailyGoldForecast, { docsDir: DOCS_DIR });
       const sourceHealth = getSourceHealth();
-      const html = renderForecastPage({ forecast, allDates, archive, syncMeta, scorecard, sourceHealth, baseCss: homeCss });
+      const html = renderForecastPage({
+        forecast,
+        allDates,
+        archive,
+        syncMeta,
+        scorecard,
+        sourceHealth,
+        alignmentContext,
+        baseCss: homeCss,
+      });
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
       return res.end(html);
     } catch (err) {
@@ -1850,6 +1995,7 @@ const server = http.createServer((req, res) => {
       const records = loadDailyForecastDataset(DOCS_DIR);
       const monthlyRecords = loadMonthlyForecastDataset(DOCS_DIR);
       const syncMeta = readSyncMeta(DOCS_DIR);
+      const snapshots = readSealedSnapshots(getForecastLedgerPath(DOCS_DIR));
       res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
       return res.end(JSON.stringify({
         ok: true,
@@ -1860,6 +2006,8 @@ const server = http.createServer((req, res) => {
         monthlyRange: monthlyRecords.length
           ? { from: monthlyRecords[0].ym, to: monthlyRecords[monthlyRecords.length - 1].ym }
           : null,
+        sealedSnapshots: snapshots.length,
+        latestSealedDate: snapshots.length ? snapshots[snapshots.length - 1].asOfDate : null,
         meta: syncMeta,
         sourceHealth: getSourceHealth(),
         docsIndexCache: docsIndexCache.getStats(),
@@ -1868,6 +2016,65 @@ const server = http.createServer((req, res) => {
       res.writeHead(500, { 'Content-Type': 'application/json; charset=utf-8' });
       return res.end(JSON.stringify({ ok: false, error: err?.message || String(err) }));
     }
+  }
+
+  // v2.9 手动封板不可篡改预测快照（Strict Append-Only）
+  if (url.pathname === '/api/forecast/seal') {
+    if (req.method !== 'POST') {
+      res.writeHead(405, { 'Content-Type': 'application/json; charset=utf-8', Allow: 'POST' });
+      return res.end(JSON.stringify({ ok: false, message: 'Method Not Allowed, use POST' }));
+    }
+    const originHeader = req.headers.origin;
+    if (originHeader && req.headers.host) {
+      try {
+        if (new URL(originHeader).host !== req.headers.host) {
+          res.writeHead(403, { 'Content-Type': 'application/json; charset=utf-8' });
+          return res.end(JSON.stringify({ ok: false, message: 'Forbidden cross-origin seal' }));
+        }
+      } catch {
+        res.writeHead(403, { 'Content-Type': 'application/json; charset=utf-8' });
+        return res.end(JSON.stringify({ ok: false, message: 'Invalid origin header' }));
+      }
+    }
+    let body = '';
+    req.on('data', chunk => {
+      body += chunk;
+      if (body.length > 16_384) req.destroy();
+    });
+    req.on('end', () => {
+      try {
+        const parsed = body ? JSON.parse(body) : {};
+        const reqDate = parsed?.date && isIsoDate(parsed.date) ? parsed.date : undefined;
+        const allowedTypes = new Set(['daily_ai_seal', 'daily_close_seal', 'manual_seal', 'intraday_revision']);
+        const sealType = allowedTypes.has(parsed?.sealType) ? parsed.sealType : 'manual_seal';
+        const records = loadDailyForecastDataset(DOCS_DIR);
+        const monthlyRecords = loadMonthlyForecastDataset(DOCS_DIR);
+        const forecast = buildDailyGoldForecast(records, reqDate, monthlyRecords);
+        if (!forecast) {
+          res.writeHead(404, { 'Content-Type': 'application/json; charset=utf-8' });
+          return res.end(JSON.stringify({ ok: false, message: '暂无可用预测数据' }));
+        }
+        const snap = buildForecastSnapshotRecord(forecast, sealType);
+        const ledgerPath = getForecastLedgerPath(DOCS_DIR);
+        const resSeal = appendSealedSnapshot(ledgerPath, snap);
+        clearScorecardCache();
+        const snapshots = readSealedSnapshots(ledgerPath);
+        const alignmentContext = buildForecastAlignmentContext(records, forecast, snapshots);
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+        return res.end(JSON.stringify({
+          ok: true,
+          appended: resSeal.appended,
+          message: resSeal.reason,
+          snapshotId: resSeal.snapshot.snapshotId,
+          totalSnapshots: snapshots.length,
+          alignmentContext,
+        }));
+      } catch (err) {
+        res.writeHead(500, { 'Content-Type': 'application/json; charset=utf-8' });
+        return res.end(JSON.stringify({ ok: false, message: err?.message || String(err) }));
+      }
+    });
+    return;
   }
 
   // 手动一键刷新最新行情与 5 年日线 + 25 年月线快照（带并发锁与 30s 冷却保护）
@@ -1893,10 +2100,19 @@ const server = http.createServer((req, res) => {
         const records = loadDailyForecastDataset(DOCS_DIR);
         const monthlyRecords = loadMonthlyForecastDataset(DOCS_DIR);
         const forecast = buildDailyGoldForecast(records, undefined, monthlyRecords);
+        const ledgerPath = getForecastLedgerPath(DOCS_DIR);
+        if (forecast) {
+          try {
+            const snap = buildForecastSnapshotRecord(forecast, 'intraday_revision');
+            if (snap) appendSealedSnapshot(ledgerPath, snap);
+          } catch { /* non-blocking */ }
+        }
+        const snapshots = readSealedSnapshots(ledgerPath);
+        const alignmentContext = buildForecastAlignmentContext(records, forecast, snapshots);
         const allDates = records.map(r => r.date);
         const archive = buildDailyForecastArchive(records, 18);
         res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
-        res.end(JSON.stringify({ ...syncRes, forecast, allDates, archive }));
+        res.end(JSON.stringify({ ...syncRes, forecast, alignmentContext, allDates, archive }));
       })
       .catch((err) => {
         res.writeHead(500, { 'Content-Type': 'application/json; charset=utf-8' });
@@ -1920,8 +2136,10 @@ const server = http.createServer((req, res) => {
         res.writeHead(404, { 'Content-Type': 'application/json; charset=utf-8' });
         return res.end(JSON.stringify({ error: 'No forecast available' }));
       }
+      const snapshots = readSealedSnapshots(getForecastLedgerPath(DOCS_DIR));
+      const alignmentContext = buildForecastAlignmentContext(records, forecast, snapshots);
       res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
-      return res.end(JSON.stringify(forecast));
+      return res.end(JSON.stringify({ ...forecast, alignmentContext }));
     } catch (err) {
       res.writeHead(500, { 'Content-Type': 'application/json; charset=utf-8' });
       return res.end(JSON.stringify({ error: err?.message || String(err) }));
@@ -1977,7 +2195,28 @@ const server = http.createServer((req, res) => {
   });
 });
 
+function ensureDailyCloseSeal() {
+  try {
+    const records = loadDailyForecastDataset(DOCS_DIR);
+    if (!Array.isArray(records) || records.length < 15) return;
+    const monthlyRecords = loadMonthlyForecastDataset(DOCS_DIR);
+    const forecast = buildDailyGoldForecast(records, undefined, monthlyRecords);
+    if (!forecast) return;
+    const snap = buildForecastSnapshotRecord(forecast, 'daily_close_seal');
+    if (!snap) return;
+    const resSeal = appendSealedSnapshot(getForecastLedgerPath(DOCS_DIR), snap);
+    if (resSeal.appended) {
+      clearScorecardCache();
+      console.log(`🔒 [forecast-ledger] ${resSeal.reason}`);
+    }
+  } catch (err) {
+    console.warn('[forecast-ledger] auto close seal skipped:', err?.message || err);
+  }
+}
+
 server.listen(PORT, HOST, () => {
   console.log(`🥇 GoldRush Docs Server running on http://${HOST}:${PORT}`);
-  startBackgroundSyncScheduler(DOCS_DIR);
+  startBackgroundSyncScheduler(DOCS_DIR, undefined, () => ensureDailyCloseSeal());
+  const sealTimer = setTimeout(() => ensureDailyCloseSeal(), 2500);
+  if (typeof sealTimer.unref === 'function') sealTimer.unref();
 });

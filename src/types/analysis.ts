@@ -3,6 +3,7 @@
 import type { QuantFactorDetail } from '../indicators/quant-score.js';
 import type { MidTermOutlook } from '../utils/mid-term-outlook.js';
 import type { EightDimensionProfile } from '../utils/eight-dimensions.js';
+import type { AdaptiveReportCalibrationResult } from '../utils/auto-calibration.js';
 
 /** 分析方向 */
 export type Direction = 'bullish' | 'bearish' | 'neutral';
@@ -206,8 +207,12 @@ export interface GoldAnalysisReport {
     quantMissingFactors?: string[];
     /** 因数据过期被剔除的量化因子 */
     quantStaleFactors?: string[];
+    /** V28-02 因连续两期滚动 IC <= 0 被温和降权的量化因子 */
+    quantDecayedFactors?: string[];
     /** 当日建议目标仓 %（相对计划仓，供次日日平滑） */
     positionTargetPct?: number;
+    /** v2.7 在线自动纠偏与双体系历史可靠度融合结果 */
+    adaptiveCalibration?: AdaptiveReportCalibrationResult;
   };
   /** 1/3/5 年等多期限方向预期（本地规则推导，非价格预测） */
   longTermOutlook?: LongTermOutlook;

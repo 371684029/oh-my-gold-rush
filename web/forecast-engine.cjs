@@ -20,9 +20,38 @@ const {
 } = require('./eight-dimensions.cjs');
 const { auditDailyTransmissionVeracity } = require('./news-veracity.cjs');
 const { buildRegimeAwareWeights } = require('./regime-kernel.cjs');
+const {
+  estimateForecastAutoCalibration,
+  applyAutoCalibrationToPath,
+  estimateUpProbFromQuantiles,
+} = require('./auto-calibration.cjs');
+const { buildPlainForecastExplanation } = require('./plain-forecast-explain.cjs');
+const { buildForecastSelfReflection } = require('./forecast-reflection.cjs');
+const {
+  addTradingDays,
+  buildForecastSnapshotRecord,
+  computeRevisionDiff,
+  buildTargetDateRevisionTrail,
+} = require('./forecast-ledger.cjs');
 
 const HORIZONS = [5, 20, 60];
-const SHRINKAGE_K = 12;
+const _rawHorizonCache = new Map();
+const _rawEndpointCache = new Map();
+const RAW_CACHE_LIMIT = 3000;
+
+function clearForecastEngineCache() {
+  _rawHorizonCache.clear();
+  _rawEndpointCache.clear();
+}
+
+function makeCausalRawKey(records, closes, asOfIdx, horizon) {
+  const r0 = records[0];
+  const rc = records[asOfIdx];
+  return `${r0.date}|${r0.londonClose}|${asOfIdx}|${rc.date}|${closes[asOfIdx]}|${rc.overallScore ?? ''}|${rc.quantScore ?? ''}|${rc.tipsYield ?? ''}|${rc.dxy ?? ''}|${rc.gate?.actionable === false ? 'R' : 'G'}|${horizon}`;
+}
+const SHRINKAGE_K = 24;
+const BARTLETT_OVERLAP_EXP = 0.80;
+const KERNEL_BANDWIDTH_TAU = 3.0;
 const CNY_BASIS_NOTE = '人民币路径已纳入历史 USD/CNY 汇率联动（不含 SGE 极端溢价突变风险）';
 
 /** 各视野的三面权重配置（严格符合金融学时间尺度规律） */
@@ -534,8 +563,8 @@ function buildDailyEightDimensions(rec, feat, bb, ma20, ma60, spot, horizonKey, 
   }, String(horizonKey));
 }
 
-/** 构造单一视野（5 / 20 / 60 日）的严格因果 FHS 概率走势（v2.4: F01/F02/F04/F12 全量修复） */
-function buildSingleHorizonForecast(records, closes, cnyCloses, features, asOfIdx, horizon, spot, spotCny, usdCny) {
+/** 构造单一视野（5 / 20 / 60 日）的原始严格因果 FHS 概率走势（不含自动纠偏、不含事后复盘，供零前视缓存复用） */
+function buildRawSingleHorizonForecast(records, closes, cnyCloses, features, asOfIdx, horizon, spot, spotCny, usdCny) {
   const pw = HORIZON_PILLAR_WEIGHTS[horizon] || HORIZON_PILLAR_WEIGHTS[20];
   const curFeat = features[asOfIdx];
   const curRec = records[asOfIdx];
@@ -613,8 +642,8 @@ function buildSingleHorizonForecast(records, closes, cnyCloses, features, asOfId
         wSum += w;
       }
       const dist = Math.sqrt(sqSum / (wSum || 1));
-      const regimeMult = (curFeat.macroTag !== 'unknown' && features[d].macroTag === curFeat.macroTag) ? 1.35 : 0.85;
-      const similarity = Math.exp(-dist * dist / 2.2);
+      const regimeMult = (curFeat.macroTag !== 'unknown' && features[d].macroTag === curFeat.macroTag) ? 1.25 : 0.90;
+      const similarity = Math.exp(-dist * dist / KERNEL_BANDWIDTH_TAU);
       const rawWeight = similarity * regimeMult;
 
       sampleEntries.push({
@@ -692,12 +721,12 @@ function buildSingleHorizonForecast(records, closes, cnyCloses, features, asOfId
   // 2) 去重叠降权（O(N * overlapWindow) 索引查找）+ 计算 Kish 有效样本数 N_eff
   const sortedByWeight = sampleEntries.slice().sort((a, b) => b.rawWeight - a.rawWeight);
   const overlapWindow = Math.min(horizon, 10);
-  const acceptedIdx = new Uint8Array(records.length + 1);
+  const acceptedIdx = new Uint8Array(asOfIdx + 2);
   for (const item of sortedByWeight) {
     let overlapPenalty = 1;
     if (item.idx >= 0) {
       const lo = Math.max(0, item.idx - overlapWindow + 1);
-      const hi = Math.min(records.length - 1, item.idx + overlapWindow - 1);
+      const hi = Math.min(asOfIdx, item.idx + overlapWindow - 1);
       for (let k = lo; k <= hi; k++) {
         if (acceptedIdx[k]) {
           const gap = Math.abs(item.idx - k);
@@ -713,10 +742,12 @@ function buildSingleHorizonForecast(records, closes, cnyCloses, features, asOfId
   const sumW = weights.reduce((s, w) => s + w, 0);
   const sumW2 = weights.reduce((s, w) => s + w * w, 0);
   const effectiveSampleSize = sumW2 > 0 ? round((sumW * sumW) / sumW2, 1) : 0;
+  // Bartlett 重叠窗独立样本折算：H 日重叠收益具有自相关，按 H^0.80 折算为等效独立期数再施加经验贝叶斯收缩，防局部过拟合
+  const independentEffSamples = effectiveSampleSize / Math.max(1, Math.pow(horizon, BARTLETT_OVERLAP_EXP));
 
   const shrinkageWeight = useBlockBootstrap
     ? 1.0
-    : round(SHRINKAGE_K / (effectiveSampleSize + SHRINKAGE_K), 2);
+    : round(SHRINKAGE_K / (independentEffSamples + SHRINKAGE_K), 2);
 
   // F04 + v2.5 噪音自适应收缩：统一在样本权重层构造经验贝叶斯混合测度 w_mix = (1 - λ) * w_norm + λ / N
   // 红档门禁时完全收缩回无条件分布（λ = 1）；疑似钓鱼/高噪音消息日在短中期额外抬高 λ，防追高杀跌
@@ -749,7 +780,7 @@ function buildSingleHorizonForecast(records, closes, cnyCloses, features, asOfId
     const vals = sampleEntries.map(e => e.scaledPath[h - 1]);
     const cnyVals = sampleEntries.map(e => e.cnyScaledPath[h - 1]);
     let [p10, p25, p50, p75, p90] = weightedQuantilesBatch(vals, mixedWeights, QUANT_LIST);
-    const [uP50] = weightedQuantilesBatch(vals, uncondWeights, [0.50]);
+    const [uP10, uP25, uP50, uP75, uP90] = weightedQuantilesBatch(vals, uncondWeights, QUANT_LIST);
 
     let [cp10, cp25, cp50, cp75, cp90] = weightedQuantilesBatch(cnyVals, mixedWeights, QUANT_LIST);
     const [cuP50] = weightedQuantilesBatch(cnyVals, uncondWeights, [0.50]);
@@ -774,7 +805,11 @@ function buildSingleHorizonForecast(records, closes, cnyCloses, features, asOfId
       p50: round(p50, 2),
       p75: round(p75, 2),
       p90: round(p90, 2),
+      baselineP10: round(uP10, 2),
+      baselineP25: round(uP25, 2),
       baselineP50: round(uP50, 2),
+      baselineP75: round(uP75, 2),
+      baselineP90: round(uP90, 2),
       usd: { p10: toUsd(p10), p25: toUsd(p25), p50: toUsd(p50), p75: toUsd(p75), p90: toUsd(p90), baselineP50: toUsd(uP50) },
       cny: { p10: toCny(cp10), p25: toCny(cp25), p50: toCny(cp50), p75: toCny(cp75), p90: toCny(cp90), baselineP50: toCny(cuP50) },
     });
@@ -860,25 +895,7 @@ function buildSingleHorizonForecast(records, closes, cnyCloses, features, asOfId
           volScale: e.volScale,
         }));
 
-  // 7) 事后真实走势（仅用于历史日复盘叠加，人民币用实际汇率路径）
-  const actualReplay = [];
-  for (let h = 1; h <= horizon; h++) {
-    const futIdx = asOfIdx + h;
-    if (futIdx >= records.length) break;
-    const pUsd = closes[futIdx];
-    const pct = round(((pUsd - spot) / spot) * 100, 2);
-    const cnyActual = records[futIdx].cnyPerGram != null
-      ? round(records[futIdx].cnyPerGram, 2)
-      : round(cnyCloses[futIdx], 2);
-    actualReplay.push({
-      h,
-      date: records[futIdx].date,
-      pct,
-      usd: round(pUsd, 2),
-      cny: cnyActual,
-    });
-  }
-
+  // 7) 原始终点汇总（事后复盘与自动纠偏在缓存外执行，确保严格零前视）
   const last = points[points.length - 1];
   const verdict = last.p50 >= 0.8
     ? { code: 'bullish', label: '震荡偏多' }
@@ -1079,58 +1096,419 @@ function buildSingleHorizonForecast(records, closes, cnyCloses, features, asOfId
     points,
     structure,
     topAnalogs,
-    actualReplay,
+    horizonNewsAudit,
     evidence: {
       factorAudit,
       scenarios: null,
       invalidationTriggers,
-      methodologyNote: `基于近 5 年连续实盘日线（${records[0].date} ～ ${curRec.date}，严格零前视泄漏），采用去均值单步对数 FHS + 严格几何峰谷回撤 + 分体制动态相似核「${regimeKernel.label}」（N_eff=${effectiveSampleSize}）+ 样本权重层 ${Math.round(effectiveShrinkage * 100)}% 经验贝叶斯混合（分位数与胜率同源完全自洽）；人民币路径纳入历史 USD/CNY 联合汇率波动。`,
+      methodologyNote: `基于近 5 年连续实盘日线（${records[0].date} ～ ${curRec.date}，严格零前视泄漏），采用去均值单步对数 FHS + 严格几何峰谷回撤 + 分体制动态相似核「${regimeKernel.label}」（N_eff=${effectiveSampleSize}）+ 样本权重层 ${Math.round(effectiveShrinkage * 100)}% 经验贝叶斯混合 + 在线共形自动纠偏（仅观测已走完的过去误差，零前视泄漏）；人民币路径纳入历史 USD/CNY 联合汇率波动。`,
     },
   };
 }
 
-function buildForecastAtIndex(records, closes, cnyCloses, features, asOfIdx, monthlyRecords) {
+function getRawSingleHorizonForecast(records, closes, cnyCloses, features, asOfIdx, horizon, spot, spotCny, usdCny) {
+  const key = makeCausalRawKey(records, closes, asOfIdx, horizon);
+  const cached = _rawHorizonCache.get(key);
+  if (cached) return cached;
+  const computed = buildRawSingleHorizonForecast(records, closes, cnyCloses, features, asOfIdx, horizon, spot, spotCny, usdCny);
+  if (_rawHorizonCache.size >= RAW_CACHE_LIMIT) {
+    const firstKey = _rawHorizonCache.keys().next().value;
+    if (firstKey !== undefined) _rawHorizonCache.delete(firstKey);
+  }
+  _rawHorizonCache.set(key, computed);
+  return computed;
+}
+
+/**
+ * 轻量严格因果终点分位计算器（供在线自动纠偏历史误差观测专用，零前视泄漏）。
+ * 相比完整路径构建省去逐日 1..H 扫描、CNY 联合路径、回撤与证据链装配，速度提升 ~100 倍。
+ */
+function computeRawEndpointQuantiles(records, closes, features, asOfIdx, horizon) {
+  const curFeat = features[asOfIdx];
+  const curRec = records[asOfIdx];
+  const sigma0 = curFeat.volPct;
+  const maxSampleIdx = asOfIdx - horizon;
+  if (maxSampleIdx < 15) return null;
+
+  const keys = ['tips', 'dxy', 'ma20Dev', 'ma50Dev', 'rsi', 'volPct', 'flow', 'quantScore', 'midTermScore'];
+  const nFeat = asOfIdx + 1;
+  const statsM = {};
+  const statsS = {};
+  for (const k of keys) {
+    let s = 0;
+    for (let i = 0; i < nFeat; i++) s += features[i][k];
+    const m = s / nFeat;
+    let v = 0;
+    for (let i = 0; i < nFeat; i++) {
+      const diff = features[i][k] - m;
+      v += diff * diff;
+    }
+    statsM[k] = m;
+    statsS[k] = nFeat > 1 ? (Math.sqrt(Math.max(0, v / (nFeat - 1))) || 1) : 1;
+  }
+
+  const idx60Ago = Math.max(0, asOfIdx - 60);
+  const tips60Ago = features[idx60Ago]?.tips ?? curFeat.tips;
+  const tipsDelta60dBp = Number.isFinite(curFeat.tips) && Number.isFinite(tips60Ago)
+    ? round((curFeat.tips - tips60Ago) * 100, 1)
+    : null;
+  const yieldSpread2s10s = (curRec.us10y != null && curRec.us2y != null)
+    ? round(curRec.us10y - curRec.us2y, 3)
+    : null;
+  const regimeKernel = buildRegimeAwareWeights(horizon, {
+    tips: curFeat.tips,
+    tipsDelta60dBp,
+    dxyDevMa60: curRec.dxyDevMa60 ?? null,
+    volPct: curFeat.volPct,
+    gvz: curRec.gvz ?? null,
+    yieldSpread2s10s,
+  });
+  const distWeights = regimeKernel.weights;
+  const activeKeys = keys.filter(k => (distWeights[k] || 0) > 0);
+  let wSum = 0;
+  const z0Map = {};
+  for (const k of activeKeys) {
+    wSum += distWeights[k];
+    z0Map[k] = (curFeat[k] - statsM[k]) / statsS[k];
+  }
+  const invWSum = 1 / (wSum || 1);
+
+  const muUsd = causalMeanLogReturn(closes, asOfIdx);
+  const hMu = horizon * muUsd;
+  const sampleCount = maxSampleIdx - 5 + 1;
+  const endVals = new Array(sampleCount);
+  const rawWeights = new Array(sampleCount);
+  const idxs = new Array(sampleCount);
+  const order = new Array(sampleCount);
+
+  for (let i = 0; i < sampleCount; i++) {
+    const d = 5 + i;
+    const sigmaD = features[d].volPct;
+    const volScale = clamp(sigma0 / sigmaD, 0.45, 2.2);
+    const totalLogRet = (closes[d] > 0 && closes[d + horizon] > 0)
+      ? Math.log(closes[d + horizon] / closes[d])
+      : 0;
+    const scaledLog = clamp(hMu + volScale * (totalLogRet - hMu), -0.85, 0.85);
+    endVals[i] = (Math.exp(scaledLog) - 1) * 100;
+
+    let sqSum = 0;
+    for (let j = 0; j < activeKeys.length; j++) {
+      const k = activeKeys[j];
+      const zd = (features[d][k] - statsM[k]) / statsS[k];
+      const dz = z0Map[k] - zd;
+      sqSum += distWeights[k] * dz * dz;
+    }
+    const dist2 = sqSum * invWSum;
+    const regimeMult = (curFeat.macroTag !== 'unknown' && features[d].macroTag === curFeat.macroTag) ? 1.25 : 0.90;
+    rawWeights[i] = Math.exp(-dist2 / KERNEL_BANDWIDTH_TAU) * regimeMult;
+    idxs[i] = d;
+    order[i] = i;
+  }
+
+  order.sort((a, b) => rawWeights[b] - rawWeights[a]);
+  const overlapWindow = Math.min(horizon, 10);
+  const acceptedIdx = new Uint8Array(asOfIdx + 2);
+  const weights = new Array(sampleCount);
+  let sumW = 0;
+  let sumW2 = 0;
+
+  for (let o = 0; o < sampleCount; o++) {
+    const i = order[o];
+    const d = idxs[i];
+    let penalty = 1;
+    const lo = Math.max(0, d - overlapWindow + 1);
+    const hi = Math.min(asOfIdx, d + overlapWindow - 1);
+    for (let k = lo; k <= hi; k++) {
+      if (acceptedIdx[k]) {
+        const gap = Math.abs(d - k);
+        penalty *= 0.45 + 0.55 * (gap / overlapWindow);
+      }
+    }
+    acceptedIdx[d] = 1;
+    const w = rawWeights[i] * penalty;
+    weights[i] = w;
+    sumW += w;
+    sumW2 += w * w;
+  }
+
+  const effectiveSampleSize = sumW2 > 0 ? round((sumW * sumW) / sumW2, 1) : 0;
+  const independentEffSamples = effectiveSampleSize / Math.max(1, Math.pow(horizon, BARTLETT_OVERLAP_EXP));
+  const shrinkageWeight = round(SHRINKAGE_K / (independentEffSamples + SHRINKAGE_K), 2);
+  const gateBlocked = curRec.gate && curRec.gate.actionable === false;
+  const effectiveShrinkage = gateBlocked ? 1.0 : shrinkageWeight;
+  const mixedWeights = mixSampleWeights(weights, effectiveShrinkage);
+  const uncondWeights = new Array(sampleCount).fill(1);
+
+  const QUANT_LIST = [0.10, 0.25, 0.50, 0.75, 0.90];
+  let [p10, p25, p50, p75, p90] = weightedQuantilesBatch(endVals, mixedWeights, QUANT_LIST);
+  const [bP10, bP25, bP50, bP75, bP90] = weightedQuantilesBatch(endVals, uncondWeights, QUANT_LIST);
+  p25 = Math.max(p10, p25);
+  p50 = Math.max(p25, p50);
+  p75 = Math.max(p50, p75);
+  p90 = Math.max(p75, p90);
+
+  return {
+    p10: round(p10, 2),
+    p25: round(p25, 2),
+    p50: round(p50, 2),
+    p75: round(p75, 2),
+    p90: round(p90, 2),
+    baselineP10: round(bP10, 2),
+    baselineP25: round(bP25, 2),
+    baselineP50: round(bP50, 2),
+    baselineP75: round(bP75, 2),
+    baselineP90: round(bP90, 2),
+    regimeTag: regimeKernel.regime,
+    regimeLabel: regimeKernel.label,
+  };
+}
+
+function getRawEndpointQuantiles(records, closes, features, asOfIdx, horizon) {
+  const key = makeCausalRawKey(records, closes, asOfIdx, horizon);
+  const cached = _rawEndpointCache.get(key);
+  if (cached !== undefined) return cached;
+  const computed = computeRawEndpointQuantiles(records, closes, features, asOfIdx, horizon);
+  if (_rawEndpointCache.size >= RAW_CACHE_LIMIT) {
+    const firstKey = _rawEndpointCache.keys().next().value;
+    if (firstKey !== undefined) _rawEndpointCache.delete(firstKey);
+  }
+  _rawEndpointCache.set(key, computed);
+  return computed;
+}
+
+/** 严格零前视收集过去已走完实盘误差，并施加在线自适应共形纠偏 + 生成非金融白话解读 */
+function buildSingleHorizonForecast(records, closes, cnyCloses, features, asOfIdx, horizon, spot, spotCny, usdCny) {
+  const raw = getRawSingleHorizonForecast(records, closes, cnyCloses, features, asOfIdx, horizon, spot, spotCny, usdCny);
+  const curFeat = features[asOfIdx];
+  const curRec = records[asOfIdx];
+
+  // 1) 严格因果收集已走完的历史观测（必须满足 t + horizon <= asOfIdx，绝不偷看未来）
+  //    V28-01：携带当日严格因果宏观体制标签，支撑同体制 >= 12 样本时的 70/30 层次化分体制共形纠偏
+  const lookbackSpan = horizon <= 5 ? 120 : horizon <= 20 ? 160 : 210;
+  const step = horizon <= 5 ? 4 : horizon <= 20 ? 6 : 10;
+  const maxPastIdx = asOfIdx - horizon;
+  const minPastIdx = Math.max(25, maxPastIdx - lookbackSpan);
+  const pastObservations = [];
+
+  const firstT = Math.ceil(minPastIdx / step) * step;
+  for (let t = firstT; t <= maxPastIdx; t += step) {
+    const pastSpot = closes[t];
+    const realizedSpot = closes[t + horizon];
+    if (!Number.isFinite(pastSpot) || pastSpot <= 0 || !Number.isFinite(realizedSpot) || realizedSpot <= 0) continue;
+    const ep = getRawEndpointQuantiles(records, closes, features, t, horizon);
+    if (!ep) continue;
+    pastObservations.push({
+      date: records[t].date,
+      p10: ep.p10,
+      p25: ep.p25,
+      p50: ep.p50,
+      p75: ep.p75,
+      p90: ep.p90,
+      baselineP10: ep.baselineP10,
+      baselineP25: ep.baselineP25,
+      baselineP50: ep.baselineP50,
+      baselineP75: ep.baselineP75,
+      baselineP90: ep.baselineP90,
+      actualPct: round(((realizedSpot - pastSpot) / pastSpot) * 100, 2),
+      regimeTag: ep.regimeTag || null,
+    });
+  }
+
+  const autoCalibration = estimateForecastAutoCalibration(pastObservations, horizon, {
+    currentRegimeTag: raw.regimeKernel?.regime ?? null,
+    currentRegimeLabel: raw.regimeKernel?.label ?? null,
+  });
+  const attachPointDates = (pts) => (pts || []).map(p => {
+    const futIdx = asOfIdx + p.h;
+    const targetDate = futIdx < records.length
+      ? records[futIdx].date
+      : addTradingDays(curRec.date, p.h);
+    return { ...p, date: targetDate };
+  });
+
+  const rawPointsWithDates = attachPointDates(raw.points);
+  const calPoints = attachPointDates(
+    autoCalibration.applied
+      ? applyAutoCalibrationToPath(raw.points, autoCalibration, spot, spotCny)
+      : raw.points,
+  );
+
+  const lastPt = calPoints[calPoints.length - 1];
+  const loBandForDd = autoCalibration.lowerBandScale ?? autoCalibration.bandScale;
+  const ddScale = autoCalibration.applied && loBandForDd > 1 ? loBandForDd : 1;
+  const calUpEndProb = autoCalibration.applied
+    ? estimateUpProbFromQuantiles({
+        p10: lastPt.p10,
+        p25: lastPt.p25,
+        p50: lastPt.p50,
+        p75: lastPt.p75,
+        p90: lastPt.p90,
+      })
+    : raw.summary.upEndProb;
+
+  const rawSummarySnapshot = {
+    endP50Pct: raw.summary.endP50Pct,
+    endP10Pct: raw.summary.endP10Pct,
+    endP25Pct: raw.summary.endP25Pct,
+    endP75Pct: raw.summary.endP75Pct,
+    endP90Pct: raw.summary.endP90Pct,
+    baselineQuantiles: raw.summary.baselineQuantiles,
+    upEndProb: raw.summary.upEndProb,
+  };
+
+  const summary = {
+    ...raw.summary,
+    endP50Pct: lastPt.p50,
+    endP10Pct: lastPt.p10,
+    endP25Pct: lastPt.p25,
+    endP75Pct: lastPt.p75,
+    endP90Pct: lastPt.p90,
+    endUsd: lastPt.usd,
+    endCny: lastPt.cny,
+    maxDdP50: round(raw.summary.maxDdP50 * ddScale, 2),
+    maxDdP90: round(raw.summary.maxDdP90 * ddScale, 2),
+    maxUnderwaterP50: round(raw.summary.maxUnderwaterP50 * ddScale, 2),
+    maxUnderwaterP90: round(raw.summary.maxUnderwaterP90 * ddScale, 2),
+    cnyMaxDdP50: round(raw.summary.cnyMaxDdP50 * ddScale, 2),
+    cnyMaxDdP90: round(raw.summary.cnyMaxDdP90 * ddScale, 2),
+    upEndProb: calUpEndProb,
+    rawSummary: rawSummarySnapshot,
+  };
+
+  const verdict = lastPt.p50 >= 0.8
+    ? { code: 'bullish', label: '震荡偏多' }
+    : lastPt.p50 <= -0.8
+      ? { code: 'bearish', label: '震荡偏弱' }
+      : { code: 'neutral', label: '区间震荡' };
+
+  // 2) 事后真实走势（仅用于历史日复盘叠加，人民币用实际汇率路径）
+  const actualReplay = [];
+  for (let h = 1; h <= horizon; h++) {
+    const futIdx = asOfIdx + h;
+    if (futIdx >= records.length) break;
+    const pUsd = closes[futIdx];
+    const pct = round(((pUsd - spot) / spot) * 100, 2);
+    const cnyActual = records[futIdx].cnyPerGram != null
+      ? round(records[futIdx].cnyPerGram, 2)
+      : round(cnyCloses[futIdx], 2);
+    actualReplay.push({
+      h,
+      date: records[futIdx].date,
+      pct,
+      usd: round(pUsd, 2),
+      cny: cnyActual,
+    });
+  }
+
+  // 3) 生成非金融专业也能看懂的「白话解读」
+  const topA = raw.topAnalogs?.[0] || null;
+  const plainExplain = buildPlainForecastExplanation({
+    horizonKey: String(horizon),
+    isLongTerm: false,
+    spotUsd: spot,
+    spotCny,
+    endP50Pct: summary.endP50Pct,
+    endP25Pct: summary.endP25Pct,
+    endP75Pct: summary.endP75Pct,
+    endP10Pct: summary.endP10Pct,
+    endP90Pct: summary.endP90Pct,
+    endP50Usd: summary.endUsd.p50,
+    endP50Cny: summary.endCny.p50,
+    upEndProb: summary.upEndProb,
+    maxDdP50: summary.maxDdP50,
+    maxDdP90: summary.maxDdP90,
+    tips: curRec.tipsYield ?? curFeat.tips,
+    dxy: curRec.dxy ?? curFeat.dxy,
+    ma20Dev: curFeat.ma20Dev,
+    rsi: curFeat.rsi,
+    volPct: curFeat.volPct,
+    flowScore: curFeat.flow,
+    cftcPercentile: curRec.cftcPercentile ?? null,
+    analogCount: raw.sampleStats.rawSampleSize,
+    topAnalogDate: topA?.date ?? null,
+    topAnalogRetPct: topA?.rawEndPct ?? null,
+    autoCalPlainSummary: autoCalibration.plainSummary,
+    baitAlert: raw.horizonNewsAudit?.baitAlert ?? null,
+  });
+
+  // 4) 严格零前视「模型自省与近期错因复盘」（复用同一组 t + horizon <= asOfIdx 的已兑现实盘观测）
+  const selfReflection = buildForecastSelfReflection({
+    observations: pastObservations,
+    horizonDays: horizon,
+    autoCalibration,
+    rawSummary: rawSummarySnapshot,
+    calibratedSummary: {
+      endP10Pct: summary.endP10Pct,
+      endP50Pct: summary.endP50Pct,
+      endP90Pct: summary.endP90Pct,
+    },
+    regimeLabel: raw.regimeKernel?.label ?? null,
+  });
+
+  const { horizonNewsAudit: _dropAudit, ...rawRest } = raw;
+  return {
+    ...rawRest,
+    verdict,
+    summary,
+    points: calPoints,
+    rawPoints: rawPointsWithDates,
+    actualReplay,
+    autoCalibration,
+    plainExplain,
+    selfReflection,
+  };
+}
+
+function buildForecastAtIndex(records, closes, cnyCloses, features, asOfIdx, monthlyRecords, opts = null) {
   const rec = records[asOfIdx];
   const spotUsd = closes[asOfIdx];
   const usdCny = rec.usdCnyRate || DEFAULT_USD_CNY;
   const spotCny = rec.cnyPerGram != null ? rec.cnyPerGram : round((spotUsd * usdCny) / TROY_OUNCE_TO_GRAM, 2);
+  const lite = Boolean(opts?.lite);
+  const targetHorizons = Array.isArray(opts?.onlyHorizons) && opts.onlyHorizons.length > 0
+    ? opts.onlyHorizons
+    : HORIZONS;
 
   // 历史段（近 60 个交易日，严格以今日 spot 为 0% 基准，零跳空；人民币用历史实际汇率路径）
-  const histStart = Math.max(0, asOfIdx - 59);
   const history = [];
-  for (let i = histStart; i <= asOfIdx; i++) {
-    const pUsd = closes[i];
-    const ma20Val = smaAt(closes, i, 20);
-    const ma20CnyVal = smaAt(cnyCloses, i, 20);
-    const pCny = i === asOfIdx ? spotCny : round(cnyCloses[i], 2);
-    history.push({
-      date: records[i].date,
-      usd: round(pUsd, 2),
-      cny: pCny,
-      pct: round(((pUsd - spotUsd) / spotUsd) * 100, 2),
-      ma20Usd: ma20Val != null ? round(ma20Val, 2) : null,
-      ma20Cny: ma20CnyVal != null ? round(ma20CnyVal, 2) : null,
-      ma20Pct: ma20Val != null ? round(((ma20Val - spotUsd) / spotUsd) * 100, 2) : null,
-    });
+  if (!lite) {
+    const histStart = Math.max(0, asOfIdx - 59);
+    for (let i = histStart; i <= asOfIdx; i++) {
+      const pUsd = closes[i];
+      const ma20Val = smaAt(closes, i, 20);
+      const ma20CnyVal = smaAt(cnyCloses, i, 20);
+      const pCny = i === asOfIdx ? spotCny : round(cnyCloses[i], 2);
+      history.push({
+        date: records[i].date,
+        usd: round(pUsd, 2),
+        cny: pCny,
+        pct: round(((pUsd - spotUsd) / spotUsd) * 100, 2),
+        ma20Usd: ma20Val != null ? round(ma20Val, 2) : null,
+        ma20Cny: ma20CnyVal != null ? round(ma20CnyVal, 2) : null,
+        ma20Pct: ma20Val != null ? round(((ma20Val - spotUsd) / spotUsd) * 100, 2) : null,
+      });
+    }
   }
 
-  const bb = bollingerAt(closes, asOfIdx, 20, 2);
-  const ma20 = smaAt(closes, asOfIdx, 20);
-  const ma50 = smaAt(closes, asOfIdx, 50);
-  const ma60 = smaAt(closes, asOfIdx, 60);
+  const bb = lite ? null : bollingerAt(closes, asOfIdx, 20, 2);
+  const ma20 = lite ? null : smaAt(closes, asOfIdx, 20);
+  const ma50 = lite ? null : smaAt(closes, asOfIdx, 50);
+  const ma60 = lite ? null : smaAt(closes, asOfIdx, 60);
 
   const horizons = {};
   const pillarsByHorizon = {};
   const eightDimensionsByHorizon = {};
   const historyByHorizon = {};
   const prevRec = asOfIdx > 0 ? records[asOfIdx - 1] : null;
-  for (const h of HORIZONS) {
+  for (const h of targetHorizons) {
     const hData = buildSingleHorizonForecast(records, closes, cnyCloses, features, asOfIdx, h, spotUsd, spotCny, usdCny);
-    const eightD = buildDailyEightDimensions(rec, features[asOfIdx], bb, ma20, ma60, spotUsd, String(h), hData, prevRec);
-    hData.compositeScore = eightD.compositeScore;
+    if (!lite) {
+      const eightD = buildDailyEightDimensions(rec, features[asOfIdx], bb, ma20, ma60, spotUsd, String(h), hData, prevRec);
+      hData.compositeScore = eightD.compositeScore;
+      pillarsByHorizon[String(h)] = buildThreePillars(rec, features[asOfIdx], bb, ma20, ma50, ma60, HORIZON_PILLAR_WEIGHTS[h]);
+      eightDimensionsByHorizon[String(h)] = eightD;
+    }
     horizons[String(h)] = hData;
-    pillarsByHorizon[String(h)] = buildThreePillars(rec, features[asOfIdx], bb, ma20, ma50, ma60, HORIZON_PILLAR_WEIGHTS[h]);
-    eightDimensionsByHorizon[String(h)] = eightD;
   }
 
   // 叠加 26 年真实月线驱动的 1年 / 2年 / 5年 长期宏观走势预测
@@ -1198,27 +1576,37 @@ function buildForecastAtIndex(records, closes, cnyCloses, features, asOfIdx, mon
   };
 }
 
+/** 预计算日线价格与因果特征序列（供批量回放复用，严格因果零前视） */
+function prepareDailyForecastContext(records) {
+  const closes = records.map(r => r.londonClose);
+  const cnyCloses = records.map(r => (r.londonClose * (r.usdCnyRate || DEFAULT_USD_CNY)) / TROY_OUNCE_TO_GRAM);
+  const features = records.map((_, i) => extractCausalFeatures(records, closes, i));
+  const dateIndex = new Map();
+  for (let i = 0; i < records.length; i++) dateIndex.set(records[i].date, i);
+  return { closes, cnyCloses, features, dateIndex };
+}
+
 /**
  * 为指定日期构建完整的黄金走势预测包（每日一图，零前视泄漏）
  * @param {Array} records 按日期升序排列的完整历史日线数据集
  * @param {string} [asOfDate] 默认最新一天
  * @param {Array} [monthlyRecords] 可选 25 年月线数据集（传入后自动生成 1y / 2y / 5y 长期预测）
+ * @param {Object} [opts] 可选性能参数 { precomputed, onlyHorizons, lite }
  */
-function buildDailyGoldForecast(records, asOfDate, monthlyRecords) {
+function buildDailyGoldForecast(records, asOfDate, monthlyRecords, opts = null) {
   if (!records || records.length < 10) return null;
 
+  const ctx = opts?.precomputed || prepareDailyForecastContext(records);
   let asOfIdx = records.length - 1;
   if (asOfDate) {
-    const found = records.findIndex(r => r.date === asOfDate);
-    if (found >= 0) asOfIdx = found;
+    const found = ctx.dateIndex ? ctx.dateIndex.get(asOfDate) : records.findIndex(r => r.date === asOfDate);
+    if (found != null && found >= 0) asOfIdx = found;
   }
 
-  const closes = records.map(r => r.londonClose);
-  const cnyCloses = records.map(r => (r.londonClose * (r.usdCnyRate || DEFAULT_USD_CNY)) / TROY_OUNCE_TO_GRAM);
-  const features = records.map((_, i) => extractCausalFeatures(records, closes, i));
-
-  return buildForecastAtIndex(records, closes, cnyCloses, features, asOfIdx, monthlyRecords);
+  return buildForecastAtIndex(records, ctx.closes, ctx.cnyCloses, ctx.features, asOfIdx, monthlyRecords, opts);
 }
+
+buildDailyGoldForecast.prepareContext = prepareDailyForecastContext;
 
 let _archiveCache = null;
 
@@ -1270,6 +1658,157 @@ function buildDailyForecastArchive(records, limit = 18) {
   return list;
 }
 
+/**
+ * V29 瞬时一致上下文：构造「昨日预测虚影 + 今日修正状态与归因 + 同目标日修正轨迹」
+ * 严格零前视：仅使用 asOfDate 及之前的历史记录与不可篡改封板快照。
+ */
+function buildForecastAlignmentContext(records, forecast, snapshots = [], opts = null) {
+  if (!Array.isArray(records) || !forecast || !forecast.asOf) return null;
+
+  const asOfDate = forecast.asOf;
+  const ctx = opts?.precomputed || prepareDailyForecastContext(records);
+  const asOfIdx = ctx.dateIndex.get(asOfDate);
+  if (asOfIdx == null || asOfIdx < 1) return null;
+
+  const prevRec = records[asOfIdx - 1];
+  const prevDate = prevRec.date;
+
+  // 1) 当日封板状态与盘中修正计数
+  const sameDaySnaps = (snapshots || []).filter(s => s.asOfDate === asOfDate);
+  const priorSnaps = (snapshots || []).filter(s => s.asOfDate < asOfDate);
+  const latestSameDaySeal = sameDaySnaps.length ? sameDaySnaps[sameDaySnaps.length - 1] : null;
+  const todayIntradayRevisions = sameDaySnaps.filter(s => s.sealType === 'intraday_revision').length;
+
+  // 2) 前一交易日预测（优先读真实封板快照；未封板则用严格因果预测回放并明示 sourceKind）
+  const prevSealed = [...priorSnaps].reverse().find(s => s.asOfDate === prevDate) || null;
+  const prevForecast = buildForecastAtIndex(records, ctx.closes, ctx.cnyCloses, ctx.features, asOfIdx - 1, [], {
+    onlyHorizons: [5, 20, 60],
+    lite: true,
+  });
+
+  const currSnap = buildForecastSnapshotRecord(forecast, latestSameDaySeal?.sealType || 'intraday_revision');
+  const prevSnapForDiff = prevSealed || (prevForecast ? buildForecastSnapshotRecord(prevForecast, 'daily_close_seal') : null);
+  const dayToDayDiff = (currSnap && prevSnapForDiff)
+    ? computeRevisionDiff(currSnap, prevSnapForDiff, '5')
+    : null;
+
+  // 若当日已有较早封板且当前又有盘中波动，也算一份同日对比
+  const firstTodaySnap = sameDaySnaps.length > 0 ? sameDaySnaps[0] : null;
+  const intradayDiff = (currSnap && firstTodaySnap && sameDaySnaps.length >= 1)
+    ? computeRevisionDiff(currSnap, firstTodaySnap, '5')
+    : null;
+
+  const activeDiff = (intradayDiff && intradayDiff.significant) ? intradayDiff : dayToDayDiff;
+
+  const prevDayOverlay = {};
+  for (const hKey of ['5', '20', '60']) {
+    const sealedH = prevSealed?.horizons?.[hKey];
+    const causalH = prevForecast?.horizons?.[hKey];
+    const pts = (sealedH?.points?.length ? sealedH.points : causalH?.points) || [];
+    if (!pts.length) continue;
+    prevDayOverlay[hKey] = {
+      prevAsOf: prevDate,
+      sourceKind: sealedH?.points?.length ? 'sealed' : 'causal_replay',
+      spotUsd: prevSealed ? prevSealed.spotUsd : prevForecast.spot.usd,
+      spotCny: prevSealed ? prevSealed.spotCny : prevForecast.spot.cny,
+      points: pts.map(p => ({
+        h: p.h,
+        date: p.date || addTradingDays(prevDate, p.h),
+        p10: p.p10,
+        p50: p.p50,
+        p90: p.p90,
+        usdP50: p.usd?.p50 ?? null,
+        cnyP50: p.cny?.p50 ?? null,
+      })),
+    };
+  }
+
+  // 3) 预计算近 5 个交易日严格因果预测，为当前 5/20/60 日的每个目标日构建修正轨迹
+  const recentCausalByHorizon = { '5': [], '20': [], '60': [] };
+  const lookbackDays = Math.min(5, asOfIdx);
+  for (let offset = lookbackDays; offset >= 0; offset--) {
+    const idx = asOfIdx - offset;
+    const fc = idx === asOfIdx
+      ? forecast
+      : buildForecastAtIndex(records, ctx.closes, ctx.cnyCloses, ctx.features, idx, [], {
+          onlyHorizons: [5, 20, 60],
+          lite: true,
+        });
+    if (!fc) continue;
+    for (const hKey of ['5', '20', '60']) {
+      const hObj = fc.horizons?.[hKey] || fc.horizons?.[Number(hKey)];
+      if (!hObj?.points) continue;
+      for (const pt of hObj.points) {
+        const td = pt.date || addTradingDays(fc.asOf, pt.h);
+        recentCausalByHorizon[hKey].push({
+          targetDate: td,
+          item: {
+            asOfDate: fc.asOf,
+            sealedAt: '',
+            sealType: idx === asOfIdx ? 'current' : 'causal_replay',
+            horizonKey: hKey,
+            stepsRemaining: pt.h,
+            p10Pct: pt.p10,
+            p50Pct: pt.p50,
+            p90Pct: pt.p90,
+            p50Usd: pt.usd?.p50 ?? null,
+            p50Cny: pt.cny?.p50 ?? null,
+            deltaFromPrevP50Pct: null,
+            sourceKind: 'causal_replay',
+          },
+        });
+      }
+    }
+  }
+
+  const actualCloseByDate = new Map();
+  for (let i = 0; i < records.length; i++) {
+    const r = records[i];
+    actualCloseByDate.set(r.date, {
+      usd: ctx.closes[i],
+      cny: r.cnyPerGram != null ? round(r.cnyPerGram, 2) : round(ctx.cnyCloses[i], 2),
+    });
+  }
+
+  const targetTrails = { '5': {}, '20': {}, '60': {} };
+  for (const hKey of ['5', '20', '60']) {
+    const curH = forecast.horizons?.[hKey] || forecast.horizons?.[Number(hKey)];
+    if (!curH?.points) continue;
+    const fbList = recentCausalByHorizon[hKey];
+    for (const pt of curH.points) {
+      const td = pt.date || addTradingDays(asOfDate, pt.h);
+      const fallbackEntries = fbList.filter(x => x.targetDate === td).map(x => x.item);
+      targetTrails[hKey][td] = buildTargetDateRevisionTrail({
+        targetDate: td,
+        horizonKey: hKey,
+        maxAsOfDate: asOfDate,
+        snapshots,
+        actualCloseByDate,
+        fallbackEntries,
+      });
+    }
+  }
+
+  return {
+    asOfDate,
+    isLatestDate: asOfIdx === records.length - 1,
+    sealedToday: sameDaySnaps.some(s => s.sealType === 'daily_close_seal' || s.sealType === 'daily_ai_seal' || s.sealType === 'manual_seal'),
+    todaySealCount: sameDaySnaps.length,
+    todayIntradayRevisions,
+    latestSeal: latestSameDaySeal ? {
+      sealType: latestSameDaySeal.sealType,
+      sealedAt: latestSameDaySeal.sealedAt,
+      snapshotId: latestSameDaySeal.snapshotId,
+    } : null,
+    revisionCountToday: todayIntradayRevisions + (dayToDayDiff?.significant ? 1 : 0),
+    activeDiff,
+    dayToDayDiff,
+    intradayDiff,
+    prevDayOverlay,
+    targetTrails,
+  };
+}
+
 module.exports = {
   HORIZONS,
   HORIZON_PILLAR_WEIGHTS,
@@ -1277,4 +1816,6 @@ module.exports = {
   realizedDailyVolPctAt,
   buildDailyGoldForecast,
   buildDailyForecastArchive,
+  buildForecastAlignmentContext,
+  clearForecastEngineCache,
 };
