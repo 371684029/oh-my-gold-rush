@@ -252,7 +252,7 @@ describe('System Reliability Scoring & Diagnostic Recommendations', () => {
     const rep = evaluateSystemReliability({});
     expect(Number.isFinite(rep.score)).toBe(true);
     expect(rep.score).toBeGreaterThanOrEqual(0);
-    expect(rep.score).toBeLessThanOrEqual(100);
+    expect(rep.score).toBeLessThanOrEqual(40);
     expect(rep.dimensions).toHaveLength(5);
     expect(rep.recommendations.length).toBeGreaterThan(0);
   });

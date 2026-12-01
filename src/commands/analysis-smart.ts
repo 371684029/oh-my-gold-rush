@@ -25,9 +25,7 @@ import { buildEventGoldTransmission, formatTransmissionConsole } from '../utils/
 import { loadPreviousReflect } from './reflect.js';
 import { buildReadingChecklist, formatReadingChecklistConsole } from '../utils/reading-checklist.js';
 import { buildRunManifest, wrapAnalysisOutputV1 } from '../utils/run-manifest.js';
-import { formatReportMarkdown } from '../utils/report-md.js';
-import { buildReportMeta, saveReportMeta } from '../utils/report-meta.js';
-import { attachProbPath } from '../utils/prob-path-attach.js';
+import { saveAnalysisMarkdownBundle } from './analysis-md-export.js';
 import { todayDate } from '../utils/time.js';
 import type { Horizon } from '../types/config.js';
 import type { GoldAnalysisReport } from '../types/analysis.js';
@@ -268,40 +266,20 @@ export async function runSmartAnalysis(
   }
 
   if (options.md) {
-    const fs = await import('node:fs');
-    const docsDir = 'docs';
-    if (!fs.existsSync(docsDir)) fs.mkdirSync(docsDir, { recursive: true });
-    const filename = `${docsDir}/goldrush-analysis-${today}.md`;
-    const attached = attachProbPath({
-      db,
-      asOf: today,
-      score: report.overall.score,
-      docsDir,
-      dataQualityGate,
-    });
-    fs.writeFileSync(
-      filename,
-      formatReportMarkdown(report, options.horizon, {
-        ...reportExtras,
-        probPath: attached?.meta ?? null,
-        probPathSvgs: attached ? { svg5: attached.svg5, svg20: attached.svg20 } : undefined,
-      }),
-      'utf-8',
-    );
-    const meta = buildReportMeta({
+    const { mdPath, metaPath, probPathNote } = saveAnalysisMarkdownBundle({
       report,
-      dualVerdict,
+      horizon: options.horizon,
+      db,
       dataQualityGate,
+      dualVerdict,
       positionRec,
       reliabilityCard,
-      probPath: attached?.meta ?? null,
+      reportExtras,
+      snippetAudit: null,
     });
-    const metaPath = saveReportMeta(filename, meta);
-    console.log(`\n📝 报告已保存为 Markdown: ${filename}`);
+    console.log(`\n📝 报告已保存为 Markdown: ${mdPath}`);
     console.log(`   结构化 sidecar: ${metaPath}`);
-    if (attached?.meta) {
-      console.log(`   概率路径: n=${attached.meta.sampleSize} (${attached.meta.degraded})`);
-    }
+    if (probPathNote) console.log(`   概率路径: ${probPathNote}`);
   }
 
   return 0;

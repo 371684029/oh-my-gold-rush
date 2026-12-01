@@ -1,6 +1,6 @@
 {
   "name": "goldrush",
-  "version": "2.9.0",
+  "version": "3.0.0",
   "description": "黄金投资研究 Agent — 八维全景分析 + 对数FHS预测 + 宏观预期差 + CRPS校准 + 防钓鱼证伪",
   "type": "module",
   "main": "dist/index.js",

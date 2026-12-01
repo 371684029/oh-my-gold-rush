@@ -2,6 +2,13 @@
 // 单一权威源（TS），由 scripts/sync-web-cjs.mjs 自动同步生成 web/system-reliability.cjs。
 // 原则：100% 基于真实运行监测数据打分，绝不编造虚高分数；遇到失准漂移或链路超时强制封顶并给出可执行提分方案。
 
+import {
+  RELIABILITY_CAP_COLD_START,
+  RELIABILITY_CAP_DRIFT_ALERT,
+  RELIABILITY_CAP_STALE_DEGRADED_REPORT,
+  RELIABILITY_COLD_START_MIN_TRADING_DAYS,
+} from './system-reliability-thresholds.js';
+
 export type ReliabilityTier = 'high' | 'good' | 'caution' | 'alert';
 export type RecommendationPriority = 'P0' | 'P1' | 'P2';
 export type QuickActionKey = 'refresh_market' | 'seal_snapshot';
@@ -1002,14 +1009,23 @@ export function evaluateSystemReliability(input: SystemReliabilityInput): System
   let capApplied = false;
   let capReason: string | null = null;
 
-  if (drift?.level === 'alert' && score > 64) {
-    score = 64;
+  const tradingDaysInput = input.tradingDays ?? 0;
+  const recentReportCount = input.recentReports?.length ?? 0;
+  if (tradingDaysInput < RELIABILITY_COLD_START_MIN_TRADING_DAYS && recentReportCount < 2) {
+    if (score > RELIABILITY_CAP_COLD_START) {
+      score = RELIABILITY_CAP_COLD_START;
+      capApplied = true;
+      capReason = `行情底表或日报样本不足（交易日 ${tradingDaysInput}、近端日报 ${recentReportCount} 篇），评分封顶至 ${RELIABILITY_CAP_COLD_START} 分`;
+    }
+  }
+  if (!capApplied && drift?.level === 'alert' && score > RELIABILITY_CAP_DRIFT_ALERT) {
+    score = RELIABILITY_CAP_DRIFT_ALERT;
     capApplied = true;
-    capReason = '当前处于模型失准红灯告警期，系统可靠性评分已诚实封顶至 64 分';
-  } else if (latestReport?.degraded && (reportLagDays ?? 0) > 7 && score > 74) {
-    score = 74;
+    capReason = `当前处于模型失准红灯告警期，系统可靠性评分已诚实封顶至 ${RELIABILITY_CAP_DRIFT_ALERT} 分`;
+  } else if (!capApplied && latestReport?.degraded && (reportLagDays ?? 0) > 7 && score > RELIABILITY_CAP_STALE_DEGRADED_REPORT) {
+    score = RELIABILITY_CAP_STALE_DEGRADED_REPORT;
     capApplied = true;
-    capReason = '最新 AI 日报滞后超 7 天且含超时/降级，评分已封顶至 74 分';
+    capReason = `最新 AI 日报滞后超 7 天且含超时/降级，评分已封顶至 ${RELIABILITY_CAP_STALE_DEGRADED_REPORT} 分`;
   }
 
   let tier: ReliabilityTier = 'caution';

@@ -152,6 +152,7 @@ export function evaluateDataQualityGate(input: DataQualityGateInput): DataQualit
 
   const hasSingleSource = validations.some(v => v.consensus === 'single_source')
     || warnings.some(w => w.includes('仅单源'));
+  const snippetAuditWarnings = warnings.filter(w => w.startsWith('Snippet:'));
 
   if (isMissingPrice(marketData.shanghai?.price)) missingOptional.push('上海金');
   if (isMissingPrice(marketData.etf?.nav)) missingOptional.push('ETF净值');
@@ -197,7 +198,12 @@ export function evaluateDataQualityGate(input: DataQualityGateInput): DataQualit
   // —— 黄 / 绿 ——
   // 绿灯：conf≥70 且锚定贴合且无新鲜度提示（可选字段缺失只作提示，不降档）
   const anchorOkForGreen = anchorDeviationPct == null || anchorDeviationPct < ANCHOR_GREEN_PCT;
-  if (overallConfidence >= GREEN_CONF && anchorOkForGreen && freshness.softReasons.length === 0) {
+  if (
+    overallConfidence >= GREEN_CONF
+    && anchorOkForGreen
+    && freshness.softReasons.length === 0
+    && snippetAuditWarnings.length === 0
+  ) {
     banners.push(`✅ 数据高可信（置信度 ${overallConfidence}%）`);
     if (missingOptional.length > 0) {
       banners.push(`   · 可选数据暂缺：${missingOptional.join('、')}（不影响金价主结论）`);
@@ -233,6 +239,9 @@ export function evaluateDataQualityGate(input: DataQualityGateInput): DataQualit
   }
   if (anchorDeviationPct != null && anchorDeviationPct >= ANCHOR_GREEN_PCT) {
     yellowReasons.push(`与锚定偏差 ${anchorDeviationPct.toFixed(2)}%（可接受但非最优）`);
+  }
+  for (const w of snippetAuditWarnings) {
+    yellowReasons.push(w.replace(/^Snippet:\s*/, '搜索摘要对账：'));
   }
 
   banners.push('🟡 数据降级可用：已给出分析，请优先看置信度与缺失字段');

@@ -276,3 +276,19 @@ goldrush forecast --audit         # F2 完成后
 | 日期 | 变更 |
 |------|------|
 | 2026-12-01 | 初稿：v2.9 缺口审计 + 数据准确/预测对齐/可靠性闭环 → v3.0 包划分与波次 |
+| 2026-12-01 | **v3.0.0 Wave 1 落地**：D3 snippet 进门禁+meta；D4 `sync-market --check`；E4b `REPO-ARTIFACTS`；E3c `analysis-md-export`；F3 预测页血缘；F1c `pathForecastMismatch`；R1 冷启动封顶+阈值文件；`FORECAST-CHART-GUIDE` 衔接。**未做**：F1a/b 共用分位内核、D5/D6、E3b 路由拆分、R2、E5、G3 |
+
+## 12. 落地状态速查（v3.0.0）
+
+| 包 | 状态 |
+|----|------|
+| D3 | ✅ |
+| D4 | ✅ |
+| E4b | ✅ |
+| E3c | ✅ |
+| F3 | ✅ |
+| F1c | ✅（F1a/b ⬜） |
+| R1 | ✅ |
+| X3 | ✅（meta `snippetAudit` / `pathForecastMismatch`） |
+| F2 | ⚠️ CLI `--audit` 已有；cron AI 封板已有 |
+| D5–D6, E3b, R2, E5, G3 | ⬜ 见 Wave 2/3 |

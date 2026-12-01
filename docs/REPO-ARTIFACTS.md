@@ -1,13 +1,35 @@
-# 仓库产物治理（v2.9 E4）
+# 仓库产物治理（v3.0 E4b）
 
-生产机每日 `analysis --md` / `flow --md` 会在 `docs/` 下累积日报与 `search-raw/` 归档。clone 会变大，但 **`docs/goldrush-analysis-*.md` / `.meta.json` 与 flow 日报需要留在 git**，供回测、forecast 对齐与历史分析。
+生产机每日 `analysis --md` / `flow --md`、行情同步与预测封板会在 `docs/` 下累积产物。clone 会变大，但下列文件 **建议入库**，供回测、forecast 对齐与审计。
 
-## 默认策略（本仓）
+## 必须 / 强烈推荐入库
 
-1. **日报与 sidecar**：正常 `git add` / 提交；`.gitignore` **不**忽略 `goldrush-analysis-*` / `goldrush-flow-*`。
-2. **搜索原文**：`docs/search-raw/` 仍在 `.gitignore`（体积大、可本地再生成）；需要审计时再单独提交或外置归档。
-3. **勿**在共享分支上批量删除已跟踪历史日报（巨大 diff、破坏 Web/forecast 数据融合）。
+| 路径 | 用途 |
+|------|------|
+| `docs/goldrush-analysis-*.md` + `*.meta.json` | 日报与机器契约；forecast 融合 AI 分与门禁 |
+| `docs/goldrush-flow-*.md` | 主力监测日报 |
+| `docs/market-data/gold-daily-5y.jsonl` | **走势预测底表**（`/forecast`、DB 对账） |
+| `docs/market-data/gold-monthly-25y.jsonl` | 长期 1/2/5 年预测 |
+| `docs/market-data/sync-meta.json` | 同步观测日、锚定偏差、源健康 |
+| `docs/market-data/forecast-snapshots.jsonl` | **不可篡改预测封板**（昨日虚影、成绩单） |
+| `docs/market-data/feedback-ledger.jsonl` | 纠偏反馈闭环（可选，建议与封板同步提交） |
+
+## 默认忽略
+
+| 路径 | 原因 |
+|------|------|
+| `docs/search-raw/` | Tavily 原文体积大，可本地再生成 |
+| `data/*.db` | 本地 SQLite（见根目录 `.gitignore`） |
+
+日报 **不要** 再写入根 `.gitignore`；见 README「日报产物」说明。
 
 ## 本地瘦身（可选）
 
-若个人环境不想把「当日新生成」日报推上远程，可用 `docs/.gitignore.local`（不入库）或 `git update-index --skip-worktree`，**不要**改共享 `.gitignore` 拦截日报。
+若个人环境不想推送「当日新生成」文件，用 `docs/.gitignore.local`（不入库）或 `git update-index --skip-worktree`，**不要**改共享 `.gitignore` 拦截日报或 jsonl 底表。
+
+## 对账命令（v3.0）
+
+```bash
+goldrush sync-market --check   # SQLite vs gold-daily-5y.jsonl 伦敦金
+goldrush forecast --audit      # 封板与预测成绩单
+```

@@ -35,7 +35,7 @@ const program = new Command();
 program
   .name('goldrush')
   .description('🥇 GoldRush — 黄金投资研究 Agent')
-  .version('2.9.0');
+  .version('3.0.0');
 
 // P0: 实时金价速查
 program
@@ -289,12 +289,14 @@ program
   .command('sync-market')
   .description('同步近 5 年黄金/宏观/CFTC 实盘日线（双写 SQLite + Git 快照）')
   .option('--full', '强制全量拉取近 5 年历史日线')
+  .option('--check', '仅对账 SQLite 与 gold-daily-5y.jsonl 伦敦金（不拉网）')
   .option('--json', 'JSON 格式输出')
   .action(async (opts) => {
     try {
       const code = await syncMarketCommand({
         full: opts.full ?? false,
         json: opts.json ?? false,
+        check: opts.check ?? false,
       });
       if (code !== 0) process.exit(code);
     } finally {

@@ -85,6 +85,10 @@ export interface ReportMeta {
   probPath?: ProbPathMeta | null;
   /** 八维全景评分摘要（三基 + 五专，v2.4 可选扩展） */
   dimensions?: Record<string, ReportMetaDimensionSummary> | null;
+  /** v3.0 — Tavily snippet 与锚定价对账 */
+  snippetAudit?: { allMatched: boolean; warnings: string[] } | null;
+  /** v3.0 — 日报 prob-path 与 /forecast 5D P50 偏差超阈 */
+  pathForecastMismatch?: boolean | null;
 }
 
 export interface BuildReportMetaInput {
@@ -96,6 +100,8 @@ export interface BuildReportMetaInput {
   scoreLow?: number | null;
   scoreHigh?: number | null;
   probPath?: ProbPathMeta | null;
+  snippetAudit?: { allMatched: boolean; warnings: string[] } | null;
+  pathForecastMismatch?: boolean | null;
 }
 
 export function buildReportMeta(input: BuildReportMetaInput): ReportMeta {
@@ -223,6 +229,8 @@ export function buildReportMeta(input: BuildReportMetaInput): ReportMeta {
           ]),
         )
       : null,
+    snippetAudit: input.snippetAudit ?? null,
+    pathForecastMismatch: input.pathForecastMismatch ?? null,
   };
 }
 

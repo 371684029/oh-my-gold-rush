@@ -178,6 +178,7 @@ export class DataCollectorAgent extends BaseAgent {
         pickPx(data.shanghai?.price),
         flatSearch,
       );
+      data.snippetAudit = audit;
       if (audit.warnings.length > 0) {
         console.warn(`  ⚠️ Snippet 对账: ${audit.warnings.join('；')}`);
       }

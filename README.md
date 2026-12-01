@@ -575,6 +575,14 @@ npm test
 
 ## 版本记录
 
+### v3.0.0（2026-12）
+
+- 数据：**Snippet 对账** 进黄档门禁 + meta `snippetAudit`；`sync-market --check` DB↔jsonl 对账
+- 预测：meta **`pathForecastMismatch`**（path vs `/forecast` 5D P50）；页上 **dataSource / priceSource / N_eff**
+- 可靠性：冷启动封顶 **40** 分；阈值见 `system-reliability-thresholds.ts`
+- 工程：`analysis-md-export` 单一写出；`REPO-ARTIFACTS` 定稿 jsonl/封板入库
+- 规划全文：`docs/PLAN-V3.0-NEXT.md`
+
 ### v2.9.0（2026-12）
 
 - CI：`lint` + `test` + `sync:web:check`；PR 模板

@@ -2196,6 +2196,11 @@ ${baseCss}
     <section class="fc-fresh-bar glass-strong" aria-label="数据来源与实时同步">
       <div class="fc-fresh-left">
         <span class="fc-source-badge ${forecast.hasAiReport ? 'ai' : 'live'}" id="fc-source-badge">${forecast.hasAiReport ? 'AI 日报 + 实时行情' : '实时行情融合（无AI日报）'}</span>
+        <span class="fc-provenance muted" id="fc-provenance" title="数据血缘见 FORECAST-CHART-GUIDE.md">
+          来源 <code>${esc(forecast.dataSource || '—')}</code> · 金价 <code>${esc(forecast.priceSource || '—')}</code>
+          · 宏观观测 <code>${esc(forecast.macroObsDate || '—')}</code>
+          · 5D N_eff <code id="fc-neff-5">${esc(String(forecast.horizons?.['5']?.sampleStats?.effectiveSampleSize ?? '—'))}</code>
+        </span>
         <span class="fc-fresh-meta" id="fc-fresh-meta"></span>
       </div>
       <div class="fc-fresh-right">

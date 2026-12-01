@@ -73,6 +73,18 @@ describe('evaluateDataQualityGate', () => {
     expect(g.actionable).toBe(false);
   });
 
+  it('Snippet 未匹配 → 不降 red 但不为 green', () => {
+    const g = evaluateDataQualityGate({
+      marketData: mkMarket({ london: 4050 }),
+      overallConfidence: 85,
+      anchorGoldPrice: 4050,
+      warnings: ['Snippet: 伦敦金: 报价未在搜索摘要中核对到'],
+    });
+    expect(g.tier).not.toBe('green');
+    expect(g.tier).toBe('yellow');
+    expect(g.reasons.some(r => r.includes('搜索摘要') || r.includes('Snippet'))).toBe(true);
+  });
+
   it('置信度 40 + 有效金价 → yellow 可操作', () => {
     const g = evaluateDataQualityGate({
       marketData: mkMarket({ london: 4050 }),

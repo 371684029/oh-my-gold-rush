@@ -3,6 +3,8 @@
 import chalk from 'chalk';
 import path from 'node:path';
 import { createRequire } from 'node:module';
+import { getDb, closeDb } from '../db/index.js';
+import { reconcileGoldPrices } from '../utils/market-reconcile.js';
 
 const require = createRequire(import.meta.url);
 
@@ -32,15 +34,40 @@ interface SyncMarketResult {
 export interface SyncMarketOptions {
   full?: boolean;
   json?: boolean;
+  check?: boolean;
 }
 
 export async function syncMarketCommand(opts: SyncMarketOptions = {}): Promise<number> {
+  const docsDir = path.resolve(process.cwd(), 'docs');
+
+  if (opts.check) {
+    const report = reconcileGoldPrices(getDb(), docsDir);
+    if (opts.json) {
+      console.log(JSON.stringify(report, null, 2));
+      return report.ok ? 0 : 1;
+    }
+    console.log(chalk.cyan(`📊 DB ↔ jsonl 伦敦金对账：重叠 ${report.compared} 日 · 最大偏差 ${report.maxDiffPct ?? '—'}%`));
+    if (report.mismatchCount > 0) {
+      for (const m of report.mismatches.slice(0, 8)) {
+        console.log(chalk.yellow(`   ${m.date}: DB $${m.dbLondon} vs jsonl $${m.jsonlLondon}（Δ ${m.diffPct}%）`));
+      }
+      if (report.mismatches.length > 8) {
+        console.log(chalk.gray(`   … 另有 ${report.mismatches.length - 8} 日`));
+      }
+      console.error(chalk.red(`❌ ${report.mismatchCount} 日超阈，请运行 sync-market 或检查数据源`));
+      closeDb();
+      return 1;
+    }
+    console.log(chalk.green('✅ 底表一致'));
+    closeDb();
+    return 0;
+  }
+
   const modPath = path.resolve(process.cwd(), 'web', 'market-sync.cjs');
   const { syncMarketData } = require(modPath) as {
     syncMarketData: (o: { docsDir: string; mode: 'auto' | 'full' | 'incremental'; force: boolean }) => Promise<SyncMarketResult>;
   };
 
-  const docsDir = path.resolve(process.cwd(), 'docs');
   const mode = opts.full ? 'full' : 'auto';
   if (!opts.json) {
     console.log(chalk.cyan(`⏳ 正在同步近 5 年黄金与宏观实盘数据（mode=${mode}）...`));

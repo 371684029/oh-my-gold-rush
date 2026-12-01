@@ -59,6 +59,8 @@ export interface MarketData {
   etf: EtfData;
   dollarIndex: DollarIndexData;
   usTreasury: UsTreasuryData;
+  /** v3.0 D3 — Tavily snippet 与锚定价对账（无搜索时为空） */
+  snippetAudit?: import('../utils/snippet-price-audit.js').SnippetPriceAuditResult;
 }
 
 /** 验证结果 */
