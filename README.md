@@ -561,6 +561,21 @@ npm test
 
 ---
 
+## 版本记录
+
+### v2.9.0（2026-12）
+
+- CI：`lint` + `test` + `sync:web:check`；PR 模板
+- LLM：`llm-backend` + `GOLDRUSH_OPENCODE_BIN`；`analysis --detail` 默认精简输出
+- 决策：情景概率气候学收缩；`calibrate --walk-forward-apply-offset`；digest 纸面权益摘要
+- 数据：`snippet-price-audit`、`price-provider` 瀑布
+- Web：meta `staleFields`、首页 hero regime/stale
+- 规划全文：`docs/PLAN-V2.9-NEXT.md`
+
+**日报产物**：生产机新生成的 `docs/goldrush-analysis-*.md` 默认不进 git（见 `docs/REPO-ARTIFACTS.md`）；需完整历史可用 submodule 或单独归档仓。
+
+---
+
 ## 注意事项
 
 - 本工具仅供投资研究参考，**不构成投资建议**

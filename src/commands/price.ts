@@ -1,6 +1,7 @@
 // goldrush price — 实时金价速查
 
 import { DataCollectorAgent } from '../agents/data-collector.js';
+import { resolveOpencodeBin } from '../agents/base.js';
 import { ValidatorAgent } from '../agents/validator.js';
 import { header, gradeMark, changeColor, formatPrice, sessionMark, separator } from '../utils/format.js';
 import { getTradingTime, formatNow } from '../utils/time.js';
@@ -8,6 +9,7 @@ import type { MarketData } from '../types/market.js';
 
 export async function priceCommand(detail: boolean = false): Promise<void> {
   console.log('\n📊 正在采集金价数据...\n');
+  console.log(`  🤖 LLM 后端: ${resolveOpencodeBin()}`);
 
   // 采集数据
   const collector = new DataCollectorAgent();
