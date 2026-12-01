@@ -39,6 +39,8 @@ export interface RecentReportAuditItem {
   dualAlignment: string | null;
   degraded: boolean;
   degradedReasons: string[];
+  /** v3.0 R2 — meta.snippetAudit 未匹配 */
+  snippetMismatch?: boolean;
 }
 
 export interface ForecastHorizonTelemetry {
@@ -314,6 +316,12 @@ export function detectDegradedReportMeta(meta: Record<string, unknown> | null | 
     degradedReasons.push('AI 维度分析超时/异常，退化为默认 50 分');
   }
 
+  const snippetAudit = (meta as { snippetAudit?: { allMatched?: boolean } }).snippetAudit;
+  const snippetMismatch = snippetAudit != null && snippetAudit.allMatched === false;
+  if (snippetMismatch) {
+    degradedReasons.push('搜索摘要对账未通过（Snippet）');
+  }
+
   return {
     date,
     score,
@@ -325,6 +333,7 @@ export function detectDegradedReportMeta(meta: Record<string, unknown> | null | 
     dualAlignment,
     degraded: degradedReasons.length > 0,
     degradedReasons,
+    snippetMismatch,
   };
 }
 
@@ -459,6 +468,14 @@ export function evaluateSystemReliability(input: SystemReliabilityInput): System
 
   if (openBreakers.length > 0) {
     dim1Score = Math.max(0, dim1Score - openBreakers.length * 2);
+  }
+  const snippetMissDays = (input.recentReports ?? []).filter(r => r.snippetMismatch).length;
+  if (snippetMissDays >= 2) {
+    dim1Score = Math.max(0, dim1Score - 2);
+  }
+  const redGateDays = (input.recentReports ?? []).filter(r => r.gateTier === 'red').length;
+  if (redGateDays >= 2) {
+    dim1Score = Math.max(0, dim1Score - 1);
   }
   dim1Score = clamp(dim1Score, 0, 20);
   const dim1St = dimStatus(dim1Score, 20);

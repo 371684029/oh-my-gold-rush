@@ -467,6 +467,13 @@ function writeMarketSnapshot(docsDir, rows, meta) {
 
   atomicWriteFile(jsonlPath, lines.join('\n') + '\n');
   if (meta) {
+    const obs = meta.obsDates && typeof meta.obsDates === 'object' ? meta.obsDates : null;
+    if (obs) {
+      const warnings = [];
+      if (!obs.tips) warnings.push('obsDates.tips missing');
+      if (!obs.cftc && !obs.macro) warnings.push('obsDates.cftc/macro thin');
+      if (warnings.length) meta.obsDateValidationWarnings = warnings;
+    }
     atomicWriteFile(metaPath, JSON.stringify(meta, null, 2) + '\n');
   }
   return sorted;

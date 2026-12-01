@@ -1,6 +1,7 @@
 // 数据质量分档门禁 — 硬拦用「金价+锚定+极低分」，不用 conf<55 一刀切
 
 import type { MarketData } from '../types/market.js';
+import { pickStaleFieldLabels } from './stale-fields.js';
 import type { ValidationResult } from '../types/market.js';
 import { isMissingPrice, isValidMarketNumber } from '../schemas/market.js';
 
@@ -89,7 +90,6 @@ function evaluateFreshness(
 
   const hardReasons: string[] = [];
   const softReasons: string[] = [];
-  const staleFields: string[] = [];
 
   for (const c of checks) {
     const age = ageHours(c.verifiedAt, now);
@@ -97,17 +97,15 @@ function evaluateFreshness(
     if (c.critical) {
       if (age > GOLD_STALE_RED_HOURS) {
         hardReasons.push(`伦敦金数据已 ${Math.round(age)} 小时未更新（>${GOLD_STALE_RED_HOURS}h），可能采集连续失败或来源停更`);
-        staleFields.push(`伦敦金 ~${Math.round(age)}h`);
       } else if (age > GOLD_STALE_YELLOW_HOURS) {
         softReasons.push(`伦敦金数据 ${Math.round(age)} 小时前验证（跨越周末属正常，但请留意来源时效）`);
-        staleFields.push(`伦敦金 ~${Math.round(age)}h`);
       }
     } else if (age > OPTIONAL_STALE_YELLOW_DAYS * 24) {
       softReasons.push(`${c.field}数据已 ${Math.round(age / 24)} 天未更新`);
-      staleFields.push(`${c.field} ~${Math.round(age / 24)}d`);
     }
   }
 
+  const staleFields = pickStaleFieldLabels(marketData, now);
   return { hardReasons, softReasons, staleFields };
 }
 

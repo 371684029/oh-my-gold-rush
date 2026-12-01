@@ -17,5 +17,8 @@
     "scoreSwingThreshold": 8,
     "notifyOnSuccess": false,
     "notifyOnFailure": true
+  },
+  "calibration": {
+    "walkForwardApplyOffset": false
   }
 }

@@ -88,7 +88,9 @@ export async function calibrateCommand(options: CalibrateOptions): Promise<void>
         horizonDays: 5,
         applyTrainOffset: options.walkForwardApplyOffset ? trainCal : null,
       });
-      walkForward = summarizeWalkForward(trainCal, testCal, oos);
+      walkForward = summarizeWalkForward(trainCal, testCal, oos, {
+        trainOffsetApplied: Boolean(options.walkForwardApplyOffset),
+      });
       wfFactorDecay = evaluateWalkForwardFactorDecay(rows, pricesRepo);
     } else {
       console.log(chalk.yellow('\n  🚶 Walk-forward：报告不足 10 条，跳过'));

@@ -49,7 +49,8 @@ function makeCausalRawKey(records, closes, asOfIdx, horizon) {
   const rc = records[asOfIdx];
   return `${r0.date}|${r0.londonClose}|${asOfIdx}|${rc.date}|${closes[asOfIdx]}|${rc.overallScore ?? ''}|${rc.quantScore ?? ''}|${rc.tipsYield ?? ''}|${rc.dxy ?? ''}|${rc.gate?.actionable === false ? 'R' : 'G'}|${horizon}`;
 }
-const SHRINKAGE_K = 24;
+const { FORECAST_ENGINE_SHRINKAGE_K } = require('./forecast-quantiles-shared.cjs');
+const SHRINKAGE_K = FORECAST_ENGINE_SHRINKAGE_K;
 const BARTLETT_OVERLAP_EXP = 0.80;
 const KERNEL_BANDWIDTH_TAU = 3.0;
 const CNY_BASIS_NOTE = '人民币路径已纳入历史 USD/CNY 汇率联动（不含 SGE 极端溢价突变风险）';

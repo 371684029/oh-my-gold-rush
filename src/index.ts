@@ -19,7 +19,8 @@ import { dashboardCommand } from './commands/dashboard.js';
 import { syncMarketCommand } from './commands/sync-market.js';
 import { forecastCommand } from './commands/forecast.js';
 import { closeDb } from './db/index.js';
-import { loadConfig } from './utils/config.js';
+import { getConfig, loadConfig } from './utils/config.js';
+import { probeCommand } from './commands/probe.js';
 
 // 加载 dotenv
 try {
@@ -118,7 +119,9 @@ program
         md: opts.md ?? false,
         ic: opts.ic ?? false,
         walkForward: opts.walkForward ?? false,
-        walkForwardApplyOffset: opts.walkForwardApplyOffset ?? false,
+        walkForwardApplyOffset: opts.walkForwardApplyOffset
+          ?? getConfig().calibration?.walkForwardApplyOffset
+          ?? false,
         brier: opts.brier ?? false,
         crps: opts.crps ?? false,
         newsAudit: opts.newsAudit ?? false,
@@ -283,6 +286,16 @@ program
     } finally {
       closeDb();
     }
+  });
+
+program
+  .command('probe')
+  .description('现货锚定源探针（v3.0 D6，零 LLM）')
+  .option('--anchors', '探测伦敦/沪/518880 锚定瀑布（默认行为）')
+  .option('--json', 'JSON 输出')
+  .action(async (opts) => {
+    const code = await probeCommand({ json: opts.json ?? false });
+    if (code !== 0) process.exit(code);
   });
 
 program

@@ -85,6 +85,11 @@ export interface GoldRushConfig {
     maxTailRiskIndex: number;
   };
   alerts: AlertsConfig;
+  /** v3.0 G3 — calibrate walk-forward 生产默认 */
+  calibration?: {
+    /** 测试窗记账前应用训练窗分桶偏移（须 CLI 或此配置显式开启） */
+    walkForwardApplyOffset?: boolean;
+  };
 }
 
 /** 默认配置 */
@@ -110,5 +115,8 @@ export const DEFAULT_CONFIG: GoldRushConfig = {
     scoreSwingThreshold: 8,
     notifyOnSuccess: false,
     notifyOnFailure: true,
+  },
+  calibration: {
+    walkForwardApplyOffset: false,
   },
 };

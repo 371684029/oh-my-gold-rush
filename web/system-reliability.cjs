@@ -81,6 +81,11 @@ function detectDegradedReportMeta(meta) {
     if (hasTimeoutText) {
         degradedReasons.push('AI 维度分析超时/异常，退化为默认 50 分');
     }
+    const snippetAudit = meta.snippetAudit;
+    const snippetMismatch = snippetAudit != null && snippetAudit.allMatched === false;
+    if (snippetMismatch) {
+        degradedReasons.push('搜索摘要对账未通过（Snippet）');
+    }
     return {
         date,
         score,
@@ -92,6 +97,7 @@ function detectDegradedReportMeta(meta) {
         dualAlignment,
         degraded: degradedReasons.length > 0,
         degradedReasons,
+        snippetMismatch,
     };
 }
 const SOURCE_DISPLAY_META = [
@@ -225,6 +231,14 @@ function evaluateSystemReliability(input) {
         dim1Score += 1;
     if (openBreakers.length > 0) {
         dim1Score = Math.max(0, dim1Score - openBreakers.length * 2);
+    }
+    const snippetMissDays = (input.recentReports ?? []).filter(r => r.snippetMismatch).length;
+    if (snippetMissDays >= 2) {
+        dim1Score = Math.max(0, dim1Score - 2);
+    }
+    const redGateDays = (input.recentReports ?? []).filter(r => r.gateTier === 'red').length;
+    if (redGateDays >= 2) {
+        dim1Score = Math.max(0, dim1Score - 1);
     }
     dim1Score = clamp(dim1Score, 0, 20);
     const dim1St = dimStatus(dim1Score, 20);

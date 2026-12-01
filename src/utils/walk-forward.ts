@@ -38,6 +38,8 @@ export interface WalkForwardSplit {
   /** 样本外永远看涨基准 */
   oosBaselineRate: number | null;
   summary: string;
+  /** v3.0 G3 — 测试窗命中是否经训练窗分桶偏移 */
+  trainOffsetApplied?: boolean;
 }
 
 function bucketMae(report: CalibrationReport): number | null {
@@ -125,6 +127,7 @@ export function summarizeWalkForward(
   train: CalibrationReport,
   test: CalibrationReport,
   oos?: ReturnType<typeof computeOosHitStats> | null,
+  opts?: { trainOffsetApplied?: boolean },
 ): WalkForwardSplit {
   const trainMae = bucketMae(train);
   const testMae = bucketMae(test);
@@ -174,6 +177,7 @@ export function summarizeWalkForward(
     oosCiHigh,
     oosBaselineRate,
     summary,
+    trainOffsetApplied: opts?.trainOffsetApplied === true,
   };
 }
 
@@ -193,6 +197,9 @@ export function formatWalkForwardConsole(wf: WalkForwardSplit, indent = '  '): s
       + (wf.oosLlmHitRate != null ? `（${wf.oosLlmHitRate}%${ci}）` : '')
       + note,
     );
+  }
+  if (wf.trainOffsetApplied) {
+    lines.push(`${indent}  📎 披露：测试窗方向命中已应用训练窗分桶偏移（goldrush.config calibration.walkForwardApplyOffset 或 --walk-forward-apply-offset）`);
   }
   lines.push(`${indent}  ${wf.degraded ? '⚠️' : '✅'} ${wf.summary}`);
   return lines.join('\n');

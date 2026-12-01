@@ -12,6 +12,7 @@ import { findSimilarPatterns, type SimilaritySearchOptions } from './scenario-si
 import {
   computePathMaxDrawdown,
   scaleCumPctPathLogFhs,
+  weightedQuantilesBatch,
 } from './fhs-math.js';
 import type { ScenarioFeature } from '../types/calibration.js';
 import {
@@ -62,27 +63,18 @@ function clamp(v: number, lo: number, hi: number): number {
   return Math.max(lo, Math.min(hi, v));
 }
 
+/** F1b — 与 forecast-engine 共用 fhs-math 加权分位 */
 function weightedQuantile(pairs: Array<{ value: number; weight: number }>, q: number): number {
-  const valid = pairs.filter(p => Number.isFinite(p.value) && p.weight > 0);
-  if (valid.length === 0) return 0;
-  valid.sort((a, b) => a.value - b.value);
-  const totalW = valid.reduce((s, p) => s + p.weight, 0);
-  if (totalW <= 0) return valid[Math.floor(valid.length / 2)]!.value;
-
-  const target = clamp(q, 0, 1) * totalW;
-  let cum = 0;
-  for (let i = 0; i < valid.length; i++) {
-    const prevCum = cum;
-    cum += valid[i]!.weight;
-    if (cum >= target) {
-      if (i === 0) return valid[0]!.value;
-      const prevVal = valid[i - 1]!.value;
-      const curVal = valid[i]!.value;
-      const frac = valid[i]!.weight > 0 ? (target - prevCum) / valid[i]!.weight : 0;
-      return prevVal + (curVal - prevVal) * clamp(frac, 0, 1);
+  const values: number[] = [];
+  const weights: number[] = [];
+  for (const p of pairs) {
+    if (Number.isFinite(p.value) && p.weight > 0) {
+      values.push(p.value);
+      weights.push(p.weight);
     }
   }
-  return valid[valid.length - 1]!.value;
+  if (!values.length) return 0;
+  return weightedQuantilesBatch(values, weights, [q])[0] ?? 0;
 }
 
 /** 计算某日期截至当日的 20 日对数日收益已实现波动率（% / 日）；样本不足返回 null */

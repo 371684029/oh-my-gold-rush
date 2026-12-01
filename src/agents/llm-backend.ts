@@ -1,6 +1,9 @@
 // LLM 后端抽象（v2.9 E2）— 默认可测、可注入；生产仍走 opencode CLI
 
 import { execSync } from 'node:child_process';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
 import type { ModelConfig } from '../types/config.js';
 
 /** Agent 超时专用错误（与 base.ts 同类，避免循环依赖） */
@@ -73,7 +76,19 @@ export class OpencodeCliBackend implements LlmBackend {
         shell: '/bin/bash',
         encoding: 'utf-8',
       });
-      return cleanCliOutput(result || '').trim();
+      const text = cleanCliOutput(result || '').trim();
+      if (process.env.RECORD_LLM_FIXTURES === '1') {
+        try {
+          const dir = path.resolve(process.cwd(), 'test/fixtures/llm');
+          fs.mkdirSync(dir, { recursive: true });
+          const id = crypto.createHash('sha256').update(fullPrompt).digest('hex').slice(0, 16);
+          fs.writeFileSync(
+            path.join(dir, `${agentName}-${id}.json`),
+            JSON.stringify({ agent: agentName, promptHash: id, response: text.slice(0, 50_000) }, null, 2),
+          );
+        } catch { /* non-blocking */ }
+      }
+      return text;
     } catch (err: unknown) {
       if (err instanceof Error && 'code' in err && (err as NodeJS.ErrnoException).code === 'ETIMEDOUT') {
         throw new AgentTimeoutError(agentName, timeoutMs);

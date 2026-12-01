@@ -277,6 +277,7 @@ goldrush forecast --audit         # F2 完成后
 |------|------|
 | 2026-12-01 | 初稿：v2.9 缺口审计 + 数据准确/预测对齐/可靠性闭环 → v3.0 包划分与波次 |
 | 2026-12-01 | **v3.0.0 Wave 1 落地**：D3 snippet 进门禁+meta；D4 `sync-market --check`；E4b `REPO-ARTIFACTS`；E3c `analysis-md-export`；F3 预测页血缘；F1c `pathForecastMismatch`；R1 冷启动封顶+阈值文件；`FORECAST-CHART-GUIDE` 衔接。**未做**：F1a/b 共用分位内核、D5/D6、E3b 路由拆分、R2、E5、G3 |
+| 2026-12-01 | **v3.0.0 Wave 2/3**：D5 `stale-fields`+notify；D6 `probe --anchors`；E3b `web/routes/*`；F1a/b `forecast-quantiles-shared`+`fhs-math` 分位；R2 snippet/红档回流；G3 `calibration.walkForwardApplyOffset`；E5 `RECORD_LLM_FIXTURES` 钩子；Web `pathForecastMismatch` 黄标 |
 
 ## 12. 落地状态速查（v3.0.0）
 
@@ -284,11 +285,16 @@ goldrush forecast --audit         # F2 完成后
 |----|------|
 | D3 | ✅ |
 | D4 | ✅ |
+| D5 | ✅（`stale-fields`、notify、sync-meta 观测校验） |
+| D6 | ✅（`probe --anchors`；collector 全量 PriceProvider 仍按需迭代） |
 | E4b | ✅ |
 | E3c | ✅ |
+| E3b | ✅（forecast + reliability 路由） |
 | F3 | ✅ |
-| F1c | ✅（F1a/b ⬜） |
+| F1 | ✅（F1a/b 契约 + F1c 黄标） |
 | R1 | ✅ |
+| R2 | ✅ |
 | X3 | ✅（meta `snippetAudit` / `pathForecastMismatch`） |
 | F2 | ⚠️ CLI `--audit` 已有；cron AI 封板已有 |
-| D5–D6, E3b, R2, E5, G3 | ⬜ 见 Wave 2/3 |
+| E5 | ⚠️ 录制钩子 + Mock 已有；fixture 库待生产机补录 |
+| G3 | ✅（配置 + CLI 披露） |

@@ -108,6 +108,29 @@ export async function notifyDailyResult(exitCode: number): Promise<NotifyResult>
     lines.push(manifest.judgeVerdict.summary.slice(0, 120));
   }
 
+  // v3.0 D5: sync-meta 锚定/宏观滞后一行摘要
+  try {
+    const syncPath = path.resolve(process.cwd(), 'docs/market-data/sync-meta.json');
+    if (fs.existsSync(syncPath)) {
+      const syncMeta = JSON.parse(fs.readFileSync(syncPath, 'utf-8')) as {
+        liveQuotes?: { anchorDiffPct?: number | null };
+        obsDates?: { tips?: string | null };
+      };
+      const anchorDiff = syncMeta.liveQuotes?.anchorDiffPct;
+      if (anchorDiff != null && Number.isFinite(anchorDiff) && anchorDiff > 1.5) {
+        lines.push(`⚠️ 双锚价差 ${anchorDiff.toFixed(2)}%（>1.5%）`);
+        if (level === 'info') level = 'warn';
+      }
+      const tipsObs = syncMeta.obsDates?.tips;
+      if (tipsObs) {
+        const lagDays = Math.round((Date.now() - Date.parse(`${tipsObs}T00:00:00Z`)) / 86_400_000);
+        if (lagDays > 10) {
+          lines.push(`⚠️ TIPS 观测滞后 ${lagDays} 天`);
+        }
+      }
+    }
+  } catch { /* non-blocking */ }
+
   // V28-03: 每日巡检校准漂移，命中红线时主动升档 warn 并推送 Webhook 告警
   let driftTriggered = false;
   try {

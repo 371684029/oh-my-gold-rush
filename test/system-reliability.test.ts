@@ -5,7 +5,7 @@ import {
   type SystemReliabilityInput,
 } from '../src/utils/system-reliability.js';
 
-function healthyBaseInput(): SystemReliabilityInput {
+export function healthyBaseInput(): SystemReliabilityInput {
   return {
     nowIso: '2026-12-01T08:00:00Z',
     latestMarketDate: '2026-12-01',
