@@ -572,7 +572,7 @@ npm test
 - Web：meta `staleFields`、首页 hero regime/stale
 - 规划全文：`docs/PLAN-V2.9-NEXT.md`
 
-**日报产物**：生产机新生成的 `docs/goldrush-analysis-*.md` 默认不进 git（见 `docs/REPO-ARTIFACTS.md`）；需完整历史可用 submodule 或单独归档仓。
+**日报产物**：`docs/goldrush-analysis-*.md` / `.meta.json` 与 flow 日报**应入库**供回测与 Web 对齐（见 `docs/REPO-ARTIFACTS.md`）；仅 `docs/search-raw/` 默认忽略。
 
 ---
 

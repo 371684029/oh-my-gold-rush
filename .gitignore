@@ -10,10 +10,7 @@ dist/
 # Runtime logs (keep .gitkeep)
 logs/*.log
 
-# v2.9 E4 — 生产机新生成日报默认不入库（已跟踪历史保留）
-/docs/goldrush-analysis-20*.md
-/docs/goldrush-flow-20*.md
-!/docs/goldrush-digest-latest.md
+# 搜索原文归档体积大；日报 MD 故意不入 ignore（需入库做回测/对齐）
 /docs/search-raw/
 
 # Editor/backup leftovers

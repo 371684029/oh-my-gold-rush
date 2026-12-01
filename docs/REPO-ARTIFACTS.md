@@ -1,13 +1,13 @@
 # 仓库产物治理（v2.9 E4）
 
-生产机每日 `analysis --md` / `flow --md` 会在 `docs/` 下累积数百篇日报与 `search-raw/` 归档，导致 clone 与 review 变慢。
+生产机每日 `analysis --md` / `flow --md` 会在 `docs/` 下累积日报与 `search-raw/` 归档。clone 会变大，但 **`docs/goldrush-analysis-*.md` / `.meta.json` 与 flow 日报需要留在 git**，供回测、forecast 对齐与历史分析。
 
-## 推荐做法
+## 默认策略（本仓）
 
-1. **开发/CI 仓**：仅保留设计文档（`*QUALITY*.md`、`PLAN-*.md` 等）与少量 fixture 日报；本地 cron 写入路径不进 git。
-2. **归档仓 / submodule**：完整历史日报推送到独立仓库，主仓通过 `git submodule` 引用。
-3. **新克隆**：若只需跑 CLI/测试，无需拉全量 `docs/goldrush-analysis-*.md`。
+1. **日报与 sidecar**：正常 `git add` / 提交；`.gitignore` **不**忽略 `goldrush-analysis-*` / `goldrush-flow-*`。
+2. **搜索原文**：`docs/search-raw/` 仍在 `.gitignore`（体积大、可本地再生成）；需要审计时再单独提交或外置归档。
+3. **勿**在共享分支上批量删除已跟踪历史日报（巨大 diff、破坏 Web/forecast 数据融合）。
 
-## 本地忽略（可选）
+## 本地瘦身（可选）
 
-在**个人环境**的 `docs/.gitignore.local`（不入库）或全局 git 配置中忽略新日报，勿在共享分支上一次性删除已跟踪历史（避免巨大 diff）。
+若个人环境不想把「当日新生成」日报推上远程，可用 `docs/.gitignore.local`（不入库）或 `git update-index --skip-worktree`，**不要**改共享 `.gitignore` 拦截日报。
