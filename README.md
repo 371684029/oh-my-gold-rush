@@ -560,6 +560,7 @@ npm test
 | [docs/FORECAST-CHART-GUIDE.md](./docs/FORECAST-CHART-GUIDE.md) | **走势预测图**（`/forecast` 数据血缘、算法、局限与用法） |
 | [docs/REPO-ARTIFACTS.md](./docs/REPO-ARTIFACTS.md) | **仓库产物**（日报入库策略、`search-raw` 忽略说明） |
 | [docs/PLAN-V2.9-NEXT.md](./docs/PLAN-V2.9-NEXT.md) | **v2.9 规划与落地对照** |
+| [docs/PLAN-V3.0-NEXT.md](./docs/PLAN-V3.0-NEXT.md) | **v3.0 规划**（数据准确、预测对齐、可靠性闭环） |
 | [docs/FLOW-PLAN.md](./docs/FLOW-PLAN.md) | 主力动向监测设计规划 |
 | [docs/OPTIMIZATION.md](./docs/OPTIMIZATION.md) | 优化路线图（五维度 + 完成状态；链到 FINENG） |
 | [AGENTS.md](./AGENTS.md) | 开发/运维约定（硬规则、出站源） |
@@ -581,7 +582,7 @@ npm test
 - 决策：情景概率气候学收缩；`calibrate --walk-forward-apply-offset`；digest 纸面权益摘要
 - 数据：`snippet-price-audit`、`price-provider` 瀑布
 - Web：meta `staleFields`、首页 hero regime/stale
-- 规划全文：`docs/PLAN-V2.9-NEXT.md`
+- 规划全文：`docs/PLAN-V2.9-NEXT.md` · 下一版：**`docs/PLAN-V3.0-NEXT.md`**（数据准确 / 预测对齐 / 可靠性）
 
 **日报产物**：`docs/goldrush-analysis-*.md` / `.meta.json` 与 flow 日报**应入库**供回测与 Web 对齐（见 `docs/REPO-ARTIFACTS.md`）；仅 `docs/search-raw/` 默认忽略。
 

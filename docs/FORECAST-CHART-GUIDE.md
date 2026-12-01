@@ -243,4 +243,4 @@ curl -X POST http://127.0.0.1:3000/api/forecast/refresh
 
 ---
 
-*维护：改 forecast 引擎或 sync 逻辑后，请同步更新本节「数据血缘」与「算法步骤」；重大行为变更在 [`PLAN-V2.9-NEXT.md`](./PLAN-V2.9-NEXT.md) 或新开 PLAN 记一笔。*
+*维护：改 forecast 引擎或 sync 逻辑后，请同步更新本节「数据血缘」与「算法步骤」；路线图见 [`PLAN-V3.0-NEXT.md`](./PLAN-V3.0-NEXT.md) 包 F1–F3。*
