@@ -211,7 +211,15 @@ console.log('lbma', h.length, h.slice(-2));
 
 ---
 
-## 8. 相关代码索引
+## 8. 新增数据源 checklist（v2.9 `price-provider`）
+
+1. 在 `src/data/live-anchors.ts` 实现 `fetch…` 纯函数，带熔断（`source-circuit-breaker`）。
+2. 注册到 `src/data/price-provider.ts` 的 `REGISTRY` 瀑布（伦敦 / 沪金 / 518880）。
+3. 补充 `test/price-provider.test.ts` 或 `test/live-anchors.test.ts`：单源失败时下一源接管。
+4. 更新本文件 §3 源表与 `AGENTS.md` 出站网络表。
+5. **禁止** 无锚定单独靠 LLM/Tavily snippet 写库。
+
+## 9. 相关代码索引
 
 | 路径 | 职责 |
 |------|------|
