@@ -1,16 +1,16 @@
 {
   "schemaVersion": 2,
-  "lastSyncedAt": "2026-11-26T09:47:13.321Z",
-  "lastMode": "full",
+  "lastSyncedAt": "2026-12-01T11:32:18.702Z",
+  "lastMode": "incremental",
   "dateRange": {
-    "from": "2021-11-26",
-    "to": "2026-11-26"
+    "from": "2021-12-01",
+    "to": "2026-12-01"
   },
   "tradingDays": 1259,
-  "monthlyBars": 315,
+  "monthlyBars": 316,
   "monthlyDateRange": {
     "from": "2000-09",
-    "to": "2026-11"
+    "to": "2026-12"
   },
   "sources": {
     "yahooGold": "ok",
@@ -22,20 +22,20 @@
     "monthly25y": "ok"
   },
   "liveQuotes": {
-    "xauUsd": 3573.7,
-    "hfGcUsd": 3600.22,
-    "anchorDiffPct": 0.74,
-    "shanghaiCny": 766.5,
-    "usdCny": 6.6601,
-    "etf518880": 7.27,
-    "updatedAt": "2026-11-26T09:46:48Z"
+    "xauUsd": 3690.1,
+    "hfGcUsd": 3691.9,
+    "anchorDiffPct": 0.05,
+    "shanghaiCny": 780,
+    "usdCny": 6.6634,
+    "etf518880": 7.41,
+    "updatedAt": "2026-12-01T11:32:02Z"
   },
   "obsDates": {
-    "gold": "2026-11-26",
-    "tips": "2026-11-24",
-    "us10y": "2026-11-24",
+    "gold": "2026-12-01",
+    "tips": "2026-11-27",
+    "us10y": "2026-11-27",
     "cpi": "2026-10-01",
-    "dxy": "2026-11-26",
-    "cftc": "2026-11-17"
+    "dxy": "2026-12-01",
+    "cftc": "2026-11-24"
   }
 }
