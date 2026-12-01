@@ -557,6 +557,7 @@ npm test
 | [docs/ROADMAP-FINENG.md](./docs/ROADMAP-FINENG.md) | **金融工程 + 业界借鉴后续包**（仓位 v2 / MaxDD / IC…） |
 | [docs/OPTIMIZATION-2026-11.md](./docs/OPTIMIZATION-2026-11.md) | **2026-11 审计轮**（三轴可优化项清单：准确性/数据/收益风险） |
 | [docs/DATA-QUALITY.md](./docs/DATA-QUALITY.md) | **数据质量**（零价/门禁/锚定/Web 色点） |
+| [docs/FORECAST-CHART-GUIDE.md](./docs/FORECAST-CHART-GUIDE.md) | **走势预测图**（`/forecast` 数据血缘、算法、局限与用法） |
 | [docs/REPO-ARTIFACTS.md](./docs/REPO-ARTIFACTS.md) | **仓库产物**（日报入库策略、`search-raw` 忽略说明） |
 | [docs/PLAN-V2.9-NEXT.md](./docs/PLAN-V2.9-NEXT.md) | **v2.9 规划与落地对照** |
 | [docs/FLOW-PLAN.md](./docs/FLOW-PLAN.md) | 主力动向监测设计规划 |

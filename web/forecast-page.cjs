@@ -2357,6 +2357,7 @@ ${baseCss}
     </section>
 
     <div class="fc-disclaimer" id="fc-disclaimer">${esc(forecast.disclaimer)}</div>
+    <p class="fc-disclaimer" style="margin-top:8px"><a href="/FORECAST-CHART-GUIDE.md">走势预测：数据从哪里来？（说明文档）</a></p>
   </div>
 
   <script>
