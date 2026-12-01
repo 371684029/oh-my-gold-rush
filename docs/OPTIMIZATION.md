@@ -1,7 +1,7 @@
 # GoldRush 优化路线图
 
 > 从五大维度系统评估 GoldRush 的改进空间  
-> 创建：2026-07-13 | 当前版本：v2.3（下个版本规划：**v2.4** → `docs/PLAN-V2.4-FINENG-AUDIT.md`）
+> 创建：2026-07-13 | 当前版本：v2.6（**下一版规划：v2.9** → [`docs/PLAN-V2.9-NEXT.md`](./PLAN-V2.9-NEXT.md)）
 
 **相关**：  
 - `docs/DATA-QUALITY.md` — 零价/门禁/锚定  
