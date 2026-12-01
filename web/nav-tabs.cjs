@@ -1,9 +1,9 @@
 'use strict';
 
 /**
- * 顶部主功能 Tab 切换条（分析报告 | 走势预测）
+ * 顶部主功能 Tab 切换条（分析报告 | 走势预测 | 系统可靠性）
  * 适配 GoldRush macOS Liquid Glass 浅色风格
- * @param {'reports'|'forecast'} activeTab
+ * @param {'reports'|'forecast'|'reliability'} activeTab
  * @param {string} [dateHint] 可选日期，用于从文章页直达当日预测图
  */
 function renderAppTabs(activeTab, dateHint) {
@@ -17,6 +17,10 @@ function renderAppTabs(activeTab, dateHint) {
       <a href="${forecastHref}" class="app-tab ${activeTab === 'forecast' ? 'active' : ''}" ${activeTab === 'forecast' ? 'aria-current="page"' : ''}>
         <span class="app-tab-ico" aria-hidden="true">📈</span>
         <span>走势预测</span>
+      </a>
+      <a href="/reliability" class="app-tab ${activeTab === 'reliability' ? 'active' : ''}" ${activeTab === 'reliability' ? 'aria-current="page"' : ''}>
+        <span class="app-tab-ico" aria-hidden="true">🛡️</span>
+        <span>系统可靠性</span>
       </a>
     </div>
   </nav>`;

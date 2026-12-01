@@ -67,6 +67,23 @@ const {
   startBackgroundSyncScheduler,
   getSourceHealth,
 } = require('./web/market-sync.cjs');
+const {
+  buildLiveSystemReliabilityReport,
+  renderSystemReliabilityPage,
+} = require('./web/system-reliability-page.cjs');
+
+function getLiveSystemReliability(noCache = false) {
+  return buildLiveSystemReliabilityReport({
+    docsDir: DOCS_DIR,
+    loadDailyForecastDataset,
+    loadMonthlyForecastDataset,
+    buildDailyGoldForecast,
+    readSyncMeta,
+    getSourceHealth,
+    buildForecastScorecard,
+    noCache,
+  });
+}
 
 /** macOS 风格窗口标题栏（装饰性 traffic lights） */
 function macTitlebar(label = '') {
@@ -1495,6 +1512,14 @@ function renderIndex(fileInfos) {
     } catch { /* 读不到就不显示，不影响首页其余内容 */ }
   }
 
+  let sysRel = null;
+  try {
+    sysRel = getLiveSystemReliability(false);
+  } catch { /* 容错：不影响首页其余内容 */ }
+  const sysRelColor = sysRel
+    ? (sysRel.tier === 'high' ? 'green' : sysRel.tier === 'good' ? 'gold' : sysRel.tier === 'caution' ? 'yellow' : 'red')
+    : 'gold';
+
   return `<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
@@ -1514,6 +1539,7 @@ function renderIndex(fileInfos) {
     ${renderDriftBannerHtml(driftAlert, '/forecast#fc-scorecard-panel')}
 
     <div class="stats">
+      ${sysRel ? `<a href="/reliability" class="stat-card" style="text-decoration:none" title="${esc(sysRel.headline)}"><div class="num ${sysRelColor}">${sysRel.score}</div><div class="label">系统可靠性 →</div></a>` : ''}
       <div class="stat-card"><div class="num gold">${total}</div><div class="label">报告</div></div>
       ${total > 0 ? `
       <div class="stat-card"><div class="num green">${bullish}</div><div class="label">偏多</div></div>
@@ -1955,6 +1981,35 @@ const server = http.createServer((req, res) => {
   }
 
   const isIsoDate = (s) => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s);
+
+  // 系统可靠性评分与监测改善页（/reliability）
+  if (url.pathname === '/reliability') {
+    try {
+      const fresh = url.searchParams.get('fresh') === '1';
+      if (fresh) clearScorecardCache();
+      const report = getLiveSystemReliability(fresh);
+      const html = renderSystemReliabilityPage({ report, baseCss: homeCss });
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      return res.end(html);
+    } catch (err) {
+      res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' });
+      return res.end('Reliability render error: ' + (err?.message || err));
+    }
+  }
+
+  // 系统可靠性评分实时监测 JSON 接口
+  if (url.pathname === '/api/system-reliability') {
+    try {
+      const fresh = url.searchParams.get('fresh') === '1';
+      if (fresh) clearScorecardCache();
+      const report = getLiveSystemReliability(fresh);
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+      return res.end(JSON.stringify({ ok: true, report }));
+    } catch (err) {
+      res.writeHead(500, { 'Content-Type': 'application/json; charset=utf-8' });
+      return res.end(JSON.stringify({ ok: false, error: err?.message || String(err) }));
+    }
+  }
 
   // 走势预测 Tab 页（独立页面，支持每日一图、5年日线 + 25年月线与一键刷新）
   if (url.pathname === '/forecast') {

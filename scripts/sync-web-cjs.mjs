@@ -38,6 +38,7 @@ export const SYNC_TARGETS = [
   { src: 'src/utils/forecast-reflection.ts', dest: 'web/forecast-reflection.cjs' },
   { src: 'src/utils/forecast-ledger.ts',     dest: 'web/forecast-ledger.cjs' },
   { src: 'src/utils/feedback-ledger.ts',     dest: 'web/feedback-ledger.cjs' },
+  { src: 'src/utils/system-reliability.ts',  dest: 'web/system-reliability.cjs' },
 ];
 
 export function transpileTsToWebCjs(sourceCode, srcRelPath) {

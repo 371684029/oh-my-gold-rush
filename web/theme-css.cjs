@@ -188,6 +188,8 @@ button:focus-visible, .sort-btn:focus-visible, .collapse-btn:focus-visible {
   font-weight: 600;
   color: var(--text-2);
   text-decoration: none;
+  white-space: nowrap;
+  flex-shrink: 0;
   transition: all 0.16s var(--ease);
 }
 .app-tab:hover {
@@ -199,6 +201,10 @@ button:focus-visible, .sort-btn:focus-visible, .collapse-btn:focus-visible {
   background: rgba(255, 255, 255, 0.94);
   color: var(--text);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+@media (max-width: 520px) {
+  .app-tabs-inner { max-width: 100%; overflow-x: auto; gap: 2px; padding: 3px; }
+  .app-tab { padding: 7px 10px; font-size: 12.5px; gap: 4px; }
 }
 .topbar-actions {
   display: flex;
