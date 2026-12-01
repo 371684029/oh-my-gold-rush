@@ -120,3 +120,62 @@ export function formatScenarioProbLine(probs: ScenarioProbabilities): string {
   }
   return probs.note;
 }
+
+/** v2.9 G1：三情景概率向气候学上行基率收缩（改善 Brier），λ=0.5 默认 */
+export interface ScenarioClimateShrinkResult {
+  scenarios: Scenarios;
+  climateUpPct: number;
+  lambda: number;
+  disclosure: string;
+}
+
+export function shrinkScenarioProbabilitiesTowardClimate(
+  scenarios: Scenarios,
+  climateUpPct: number,
+  lambda = 0.5,
+): ScenarioClimateShrinkResult {
+  const up0 = scenarios.upside.probability ?? 0;
+  const down0 = scenarios.downside.probability ?? 0;
+  const base0 = scenarios.base.probability ?? 0;
+  const climate = Math.max(5, Math.min(95, Math.round(climateUpPct)));
+
+  let up = Math.round((1 - lambda) * up0 + lambda * climate);
+  let down = down0;
+  let base = base0;
+
+  if (down < 15) {
+    const need = 15 - down;
+    down = 15;
+    base = Math.max(0, base - need);
+  }
+
+  let sum = base + up + down;
+  if (sum !== 100) {
+    base += 100 - sum;
+    if (base < 0) {
+      base = 0;
+      up = Math.max(0, 100 - down);
+    }
+  }
+  sum = base + up + down;
+  if (sum !== 100) {
+    up += 100 - sum;
+  }
+
+  const disclosure =
+    `情景概率已向历史气候学上行基率 ${climate}% 收缩（λ=${lambda}，Brier 校准用，叙事结构不变）`;
+
+  return {
+    scenarios: {
+      base: { ...scenarios.base, probability: base },
+      upside: { ...scenarios.upside, probability: up },
+      downside: { ...scenarios.downside, probability: down },
+    },
+    climateUpPct: climate,
+    lambda,
+    disclosure,
+  };
+}
+
+/** 默认气候学上行占比（无 DB 时的保守先验，与 2026-11 审计接近） */
+export const DEFAULT_CLIMATE_UPSIDE_PCT = 46;

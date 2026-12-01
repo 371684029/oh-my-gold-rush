@@ -1367,7 +1367,7 @@ function renderIndex(fileInfos) {
     <div class="hero-badge">最新研判 ${qualityDot(latest.qualityGate)}</div>
     <div class="hero-left">${scoreBadge(latest.score)}${quantBadge(latest)}</div>
     <div class="hero-body">
-      <div class="hero-date">${esc(latest.dateLabel)} ${latest.qualityGate ? `<span class="hero-dq">${latest.qualityGate.emoji} ${latest.qualityGate.label}${latest.confidence != null ? ' · ' + latest.confidence + '%' : ''}</span>` : ''} ${posChip(latest)}</div>
+      <div class="hero-date">${esc(latest.dateLabel)} ${latest.qualityGate ? `<span class="hero-dq">${latest.qualityGate.emoji} ${latest.qualityGate.label}${latest.confidence != null ? ' · ' + latest.confidence + '%' : ''}</span>` : ''} ${latest.qualityGate?.staleFields?.length ? `<span class="hero-stale" title="数据新鲜度">⏱ ${esc(latest.qualityGate.staleFields.join('、'))}</span>` : ''} ${latest.macro?.tag ? `<span class="hero-regime">${esc(latest.macro.tag)}</span>` : ''} ${posChip(latest)}</div>
       ${dualLine(latest)}
       ${deltaLine(latest)}
       ${outcomeLine(latest)}

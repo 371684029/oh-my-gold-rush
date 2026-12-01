@@ -1,7 +1,9 @@
 // Walk-forward 校准卫生 — 用前半段估规则，后半段样本外看偏差与命中
 // 禁止「全样本调阈值后再报命中率」的自嗨
 
-import type { CalibrationReport } from '../types/calibration.js';
+import type { CalibrationReport, CalibrationBucket } from '../types/calibration.js';
+import { scoreBucketRange } from './score-buckets.js';
+import { scoreToExpectedWinProb } from './calibration-adjust.js';
 import type { AnalysisReportRow } from '../db/reports.js';
 import type { GoldPricesRepo } from '../db/gold-prices.js';
 import { forwardReturnPct } from './forward-return.js';
@@ -51,8 +53,31 @@ export interface OosHitInput {
   horizonDays?: number;
 }
 
-/** 在测试窗上独立记账方向命中（不依赖训练窗估出来的偏移） */
-export function computeOosHitStats(input: OosHitInput): {
+function bucketForScore(score: number, buckets: CalibrationBucket[]): CalibrationBucket | null {
+  const sb = scoreBucketRange(score);
+  if (!sb) return null;
+  return buckets.find(b => b.scoreRange === sb.range) ?? null;
+}
+
+/** v2.9 G2：用训练窗分桶实际胜率估偏移，应用到单条展示分（OOS） */
+export function applyTrainBucketOffsetScore(rawScore: number, train: CalibrationReport): number {
+  const bucket = bucketForScore(rawScore, train.buckets);
+  if (!bucket || bucket.sampleSize < 3) return rawScore;
+  const mid = (scoreBucketRange(rawScore)!.min + scoreBucketRange(rawScore)!.max) / 2;
+  const expectedPct = scoreToExpectedWinProb(mid) * 100;
+  const actualPct = bucket.actualUpProbability * 100;
+  const shrink = bucket.sampleSize / (bucket.sampleSize + 15);
+  const offset = Math.round((actualPct - expectedPct) * 0.12 * shrink);
+  const clamped = Math.max(-6, Math.min(6, offset));
+  return Math.max(0, Math.min(100, Math.round(rawScore + clamped)));
+}
+
+export interface OosHitInputWithTrain extends OosHitInput {
+  trainCalibration: CalibrationReport;
+}
+
+/** 测试窗方向命中；可选将训练窗分桶偏移应用到测试分后再判方向 */
+export function computeOosHitStats(input: OosHitInput & { applyTrainOffset?: CalibrationReport | null }): {
   hits: number;
   total: number;
   hitRate: number | null;
@@ -73,7 +98,10 @@ export function computeOosHitStats(input: OosHitInput): {
       baseN++;
       if (cls === 'up') baseUp++;
     }
-    const hit = isHit(predictDirectionFromScore(r.overallScore), ret);
+    const scoreForHit = input.applyTrainOffset
+      ? applyTrainBucketOffsetScore(r.overallScore, input.applyTrainOffset)
+      : r.overallScore;
+    const hit = isHit(predictDirectionFromScore(scoreForHit), ret);
     if (hit == null) continue;
     total++;
     if (hit) hits++;

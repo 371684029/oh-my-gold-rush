@@ -40,7 +40,8 @@ import { resolveOverallScore } from '../utils/overall-score.js';
 import { directionFromScore } from '../utils/calibration-adjust.js';
 import { countConsecutiveDirectionDays } from '../utils/consecutive-direction.js';
 import { buildScenarioFeatureDraft, draftToScenarioFeature } from '../utils/scenario-feature-builder.js';
-import { computeScenarioProbabilities } from '../utils/scenario-probability.js';
+import { computeScenarioProbabilities, DEFAULT_CLIMATE_UPSIDE_PCT } from '../utils/scenario-probability.js';
+import { computeScenarioBrier } from '../utils/scenario-brier.js';
 import { matchCausalChains, formatCausalChainsConsole } from '../utils/gold-causal-rules.js';
 import {
   checkConsistency,
@@ -80,7 +81,6 @@ import type { PatternMatch } from '../types/calibration.js';
 import {
   evaluateDataQualityGate,
   formatDataQualityGateConsole,
-  nonActionableAdvice,
   type DataQualityGate,
 } from '../utils/data-quality-gate.js';
 import {
@@ -102,6 +102,10 @@ import {
   type PredictionTrackStats,
 } from '../utils/prediction-track.js';
 import { formatQuantScoreMarkdown } from '../indicators/quant-score.js';
+import {
+  applyNonActionableOverlay,
+  applyDualHoldOverlay,
+} from './analysis-overlays.js';
 
 export async function analysisCommand(options: {
   horizon: Horizon;
@@ -110,6 +114,7 @@ export async function analysisCommand(options: {
   save: boolean;
   md: boolean;
   smart: boolean;
+  detail: boolean;
 }): Promise<number> {
   const startedAt = new Date().toISOString();
   console.log('\n🔬 GoldRush 综合分析启动...\n');
@@ -309,11 +314,18 @@ export async function analysisCommand(options: {
     }
   } catch { /* ignore */ }
 
+  let climateUpPct = DEFAULT_CLIMATE_UPSIDE_PCT;
+  try {
+    const brierSnap = computeScenarioBrier(reportsRepo.getRecent(120), priceRepo, 5);
+    if (brierSnap.upRatePct != null) climateUpPct = brierSnap.upRatePct;
+  } catch { /* ignore */ }
+
   const orchestrateOpts: OrchestrateOptions = {
     macroRegime,
     recentReportsContext,
     scenarioProbs,
     causalChains,
+    climateUpPct,
   };
 
   // Step 3: 综合编排（orchestrator.ts 内部已有 try/catch + fallback，此处再加一层）
@@ -633,7 +645,7 @@ export async function analysisCommand(options: {
       console.log(JSON.stringify(wrapAnalysisOutputV1(manifest, report), null, 2));
     }
   } else {
-    printReport(report, options.horizon, scoreBreakdown, reportExtras);
+    printReport(report, options.horizon, scoreBreakdown, { ...reportExtras, detail: options.detail });
   }
 
   // 保存到文件 (JSON schema v1)
@@ -698,6 +710,7 @@ async function runSmartAnalysis(
     jsonLegacy: boolean;
     save: boolean;
     md: boolean;
+    detail: boolean;
   },
   gate: import('../utils/analysis-gate.js').AnalysisGateResult,
   priceRepo: GoldPricesRepo,
@@ -913,7 +926,7 @@ async function runSmartAnalysis(
   if (options.json) {
     console.log(JSON.stringify(wrapAnalysisOutputV1(manifest, report), null, 2));
   } else {
-    printReport(report, options.horizon, scoreBreakdown, reportExtras);
+    printReport(report, options.horizon, scoreBreakdown, { ...reportExtras, detail: options.detail });
   }
 
   if (options.save) {
@@ -963,43 +976,6 @@ async function runSmartAnalysis(
   return 0;
 }
 
-/** 红档：覆盖短中期操作文案 */
-function applyNonActionableOverlay(report: GoldAnalysisReport, gate: DataQualityGate): void {
-  const na = nonActionableAdvice();
-  if (report.overall?.shortTerm) {
-    report.overall.shortTerm.action = na.action;
-    report.overall.shortTerm.riskWarning = `${na.headline}；原因：${gate.reasons.join('；')}`;
-  }
-  if (report.overall?.midTerm) {
-    report.overall.midTerm.investAdvice = {
-      ...report.overall.midTerm.investAdvice,
-      dipInvest: 'pause',
-      positionAdjust: 'hold',
-      recommendedFund: report.overall.midTerm.investAdvice?.recommendedFund ?? 'N/A',
-    };
-    report.overall.midTerm.riskWarning = `${na.headline}；原因：${gate.reasons.join('；')}`;
-  }
-}
-
-/** 双打分冲突：与仓位结论对齐后的覆盖（维持定投，不站队） */
-function applyDualHoldOverlay(report: GoldAnalysisReport, dual: DualScoreVerdict): void {
-  const ov = dual.actionOverride;
-  if (!ov) return;
-  if (report.overall?.shortTerm) {
-    report.overall.shortTerm.action = ov.action;
-    report.overall.shortTerm.riskWarning = ov.headline;
-  }
-  if (report.overall?.midTerm) {
-    report.overall.midTerm.investAdvice = {
-      ...report.overall.midTerm.investAdvice,
-      dipInvest: 'continue',
-      positionAdjust: 'hold',
-      recommendedFund: report.overall.midTerm.investAdvice?.recommendedFund ?? 'N/A',
-    };
-    report.overall.midTerm.riskWarning = ov.headline;
-  }
-}
-
 function printReport(
   report: GoldAnalysisReport,
   horizon: Horizon,
@@ -1016,8 +992,10 @@ function printReport(
     predictionTrack?: PredictionTrackStats;
     reliabilityCard?: ReliabilityCard;
     dayDelta?: DayDelta;
+    detail?: boolean;
   },
 ): void {
+  const showDetail = extras?.detail === true;
   const { overall, technical, fundamental, sentiment, fund: fundAnalysis, rebuttal, tailRisks } = report;
 
   console.log(header('🎯 GoldRush 综合分析报告', formatNow()));
@@ -1095,6 +1073,12 @@ function printReport(
   if (overall?.score) {
     console.log(`  ${scoreBar(overall.score)}`);
   }
+  if (!showDetail) {
+    console.log('\n  💡 精简模式：已隐藏因子表/情景/维度明细；完整输出请加 `analysis --detail`');
+    console.log(separator('═', 55));
+    return;
+  }
+
   // 双打分：始终并排
   if (overall?.quantScore != null) {
     const delta = overall.score - overall.quantScore;

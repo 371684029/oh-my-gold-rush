@@ -83,7 +83,10 @@ function gateFromMeta(meta) {
     actionable: meta.gate.actionable,
     // 与 extractDataQualityGate 的形状对齐：confidence 命名 + notes 数组（meta 不携带则空）
     confidence: meta.gate.overallConfidence ?? null,
-    notes: [],
+    notes: Array.isArray(meta.gate.staleFields) && meta.gate.staleFields.length
+      ? meta.gate.staleFields.map((f) => `数据偏旧：${f}`)
+      : [],
+    staleFields: meta.gate.staleFields ?? [],
     emoji,
     label,
   };

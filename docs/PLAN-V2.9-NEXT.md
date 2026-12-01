@@ -336,3 +336,4 @@ npm run cli -- digest --md
 | 日期 | 变更 |
 |------|------|
 | 2026-12-01 | 初稿：通读审计后的 v2.9 多维规划（工程 P0 + G1 + 数据/交付/仓库治理） |
+| 2026-12-01 | **v2.9.0 落地**：CI、`llm-backend`、情景气候收缩、walk-forward 偏移、`snippet-price-audit`、`price-provider`、digest 纸面权益、CLI `--detail`、meta staleFields、首页 regime/stale、部分 E3 拆分（`analysis-overlays`、`home-hero-extras`）；`docs/REPO-ARTIFACTS.md` 治理说明 |

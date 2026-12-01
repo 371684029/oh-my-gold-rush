@@ -2,8 +2,10 @@
 // 使用 CLI 而非 HTTP API，因为 opencode web 的 HTTP API 会路由到 opencode-go/glm-5.2
 // 该模型周限额已耗尽；CLI 方式能正确解析 opencode 默认模型
 
-import { execSync } from 'child_process';
 import type { ModelConfig } from '../types/config.js';
+import { getLlmBackend, resolveOpencodeBin } from './llm-backend.js';
+
+export { resolveOpencodeBin };
 
 export interface AgentOptions {
   name: string;
@@ -35,50 +37,15 @@ export class BaseAgent {
     this.timeoutMs = options.timeoutMs ?? 300_000;
   }
 
-   /** 调用 opencode run CLI 并返回 LLM 输出文本 */
-  private callOpencodeRun(promptText: string, system?: string): string {
-    const fullPrompt = system ? `${system}\n\n${promptText}` : promptText;
-    // 未配置模型时不传 -m，让 opencode 使用自身默认模型（单一来源：opencode.jsonc）
-    const modelArg = this.model ? ` -m ${this.model.providerID}/${this.model.modelID}` : '';
-
-    // 通过 stdin 传 prompt，避免 shell 转义和命令行长度限制
-    // 使用完整路径避免 cron 环境下 PATH 缺失
-    const cmd = `/usr/local/bin/opencode run${modelArg} 2>/dev/null`;
-
-    let result: string;
-    try {
-      result = execSync(cmd, {
-        input: fullPrompt,
-        timeout: this.timeoutMs,
-        maxBuffer: 1024 * 1024 * 10, // 10MB
-        shell: '/bin/bash',
-        encoding: 'utf-8' as const,
-      });
-    } catch (err: unknown) {
-      // 将 Node.js child_process 超时错误转为 AgentTimeoutError
-      if (err instanceof Error && 'code' in err && (err as NodeJS.ErrnoException).code === 'ETIMEDOUT') {
-        throw new AgentTimeoutError(this.name, this.timeoutMs);
-      }
-      throw err;
-    }
-
-    const output = result || '';
-
-    // 清理输出：去掉 ANSI 转义、空行、> 提示行、timestamp 行
-    const lines = output.split('\n')
-      .map(l => l.trim())
-      .filter(l => l.length > 0)
-      .filter(l => !l.startsWith('timestamp='))
-      .filter(l => !l.startsWith('> '))
-      .filter(l => !l.startsWith('Usage:'));
-
-    return lines.join('\n');
-  }
-
   /** 发送 prompt，获取文本回复 */
   async prompt(content: string): Promise<string> {
-    const text = this.callOpencodeRun(content, this.systemPrompt || undefined);
-    return text.trim();
+    const backend = getLlmBackend();
+    return backend.prompt(content, {
+      system: this.systemPrompt || undefined,
+      timeoutMs: this.timeoutMs,
+      model: this.model,
+      agentName: this.name,
+    });
   }
 
   /** 发送 prompt，获取结构化 JSON 输出 */
