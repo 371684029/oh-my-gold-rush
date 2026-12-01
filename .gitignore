@@ -10,5 +10,8 @@ dist/
 # Runtime logs (keep .gitkeep)
 logs/*.log
 
+# 搜索原文归档体积大；日报 MD 故意不入 ignore（需入库做回测/对齐）
+/docs/search-raw/
+
 # Editor/backup leftovers
 *.bak

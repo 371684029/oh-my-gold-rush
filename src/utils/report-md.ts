@@ -249,6 +249,10 @@ export function formatReportMarkdown(
     lines.push(`> 情景概率已按历史相似日 5 日收益统计修正（叙述仍为 LLM 生成）。`);
     lines.push('');
   }
+  if (report.scenarioProbClimateShrink) {
+    lines.push(`> ${report.scenarioProbClimateShrink}`);
+    lines.push('');
+  }
 
   if (technical && fundamental && sentiment && rebuttal) {
     const bd = extras?.scoreBreakdown ?? buildScoreBreakdown(technical, fundamental, sentiment, rebuttal);

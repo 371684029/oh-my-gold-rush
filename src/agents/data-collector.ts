@@ -131,9 +131,11 @@ export class DataCollectorAgent extends BaseAgent {
       { query: `US 10 year treasury yield TIPS real yield today`, dataType: 'us10y' },
     ];
 
+    let flatSearch: import('../types/market.js').SearchResult[] = [];
     try {
       console.log('  🔎 Step 1b: 搜索 + LLM 补全（上海/ETF/叙事）...');
       const searchResults = await this.searchRouter.searchBatch(searches, { numResults: 3 });
+      for (const arr of searchResults.values()) flatSearch.push(...arr);
       // 原文存档：审计 LLM 提取是否偏离搜索片段（30 天滚动）
       try {
         const entries = toArchiveEntries(
@@ -159,6 +161,27 @@ export class DataCollectorAgent extends BaseAgent {
 
     // 补洞 + 把锚定价加入 altPrices 供交叉验证
     data = await this.enrichWithLiveAnchors(data);
+
+    if (flatSearch.length > 0) {
+      const { auditMarketSnippetPrices } = await import('../utils/snippet-price-audit.js');
+      const pickPx = (p: unknown): number | null => {
+        if (p == null) return null;
+        if (typeof p === 'number' && Number.isFinite(p) && p > 0) return p;
+        if (typeof p === 'object' && p !== null && 'value' in p) {
+          const v = (p as { value?: unknown }).value;
+          return typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : null;
+        }
+        return null;
+      };
+      const audit = auditMarketSnippetPrices(
+        pickPx(data.london?.price),
+        pickPx(data.shanghai?.price),
+        flatSearch,
+      );
+      if (audit.warnings.length > 0) {
+        console.warn(`  ⚠️ Snippet 对账: ${audit.warnings.join('；')}`);
+      }
+    }
 
     if (isMissingPrice(data.london?.price)) {
       throw new Error(

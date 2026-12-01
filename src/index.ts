@@ -35,7 +35,7 @@ const program = new Command();
 program
   .name('goldrush')
   .description('🥇 GoldRush — 黄金投资研究 Agent')
-  .version('2.6.0');
+  .version('2.9.0');
 
 // P0: 实时金价速查
 program
@@ -60,6 +60,7 @@ program
   .option('--save', '保存报告到文件 (JSON schema v1)')
   .option('--md', '保存报告为 Markdown 格式')
   .option('--smart', '推理门控：低波动日跳过 LLM，复用上一日研判')
+  .option('--detail', '输出完整技术明细（默认精简 TL;DR + 仓位）')
   .action(async (opts) => {
     const horizon = opts.horizon as 'short' | 'mid' | 'all';
     if (!['short', 'mid', 'all'].includes(horizon)) {
@@ -74,6 +75,7 @@ program
         save: opts.save ?? false,
         md: opts.md ?? false,
         smart: opts.smart ?? false,
+        detail: opts.detail ?? false,
       });
       if (exitCode !== 0) process.exit(exitCode);
     } finally {
@@ -103,6 +105,7 @@ program
   .option('--md', '导出 Tearsheet 到 docs/')
   .option('--ic', '输出量化因子 Spearman IC（研究卫生，不自动改权重）')
   .option('--walk-forward', 'Walk-forward：前半训练 / 后半样本外 MAE')
+  .option('--walk-forward-apply-offset', 'Walk-forward 测试窗应用训练窗分桶偏移后再记账命中')
   .option('--brier', '情景概率 Brier 校准（预报上行概率 vs 实际上涨频率）')
   .option('--crps', '概率扇面 CRPS + P10–P90 区间覆盖率实证校准（零前视）')
   .option('--news-audit', '消息面真伪与防钓鱼分桶事后审计（5D 收益与滤网提升）')
@@ -115,6 +118,7 @@ program
         md: opts.md ?? false,
         ic: opts.ic ?? false,
         walkForward: opts.walkForward ?? false,
+        walkForwardApplyOffset: opts.walkForwardApplyOffset ?? false,
         brier: opts.brier ?? false,
         crps: opts.crps ?? false,
         newsAudit: opts.newsAudit ?? false,

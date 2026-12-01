@@ -63,6 +63,7 @@ export interface ReportMeta {
     tier: string;
     actionable: boolean;
     overallConfidence: number;
+    staleFields?: string[];
   } | null;
   dual: {
     alignment: string;
@@ -161,6 +162,7 @@ export function buildReportMeta(input: BuildReportMetaInput): ReportMeta {
           tier: dataQualityGate.tier,
           actionable: dataQualityGate.actionable,
           overallConfidence: dataQualityGate.overallConfidence,
+          staleFields: dataQualityGate.staleFields ?? [],
         }
       : null,
     dual: dualVerdict

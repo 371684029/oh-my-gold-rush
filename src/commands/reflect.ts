@@ -3,6 +3,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { getDb } from '../db/index.js';
+import { ReportsRepo } from '../db/reports.js';
+import { GoldPricesRepo } from '../db/gold-prices.js';
+import { computeScenarioBrier } from '../utils/scenario-brier.js';
 import { buildPredictionTrackStats, savePredictionTrackJson } from '../utils/prediction-track.js';
 import {
   buildWeeklyReflectFromStats,
@@ -58,10 +61,22 @@ export function reflectCommand(options: {
   }
 
   const previous = loadPreviousReflect();
-  const reflect = buildWeeklyReflectFromStats(stats, {
+  let reflect = buildWeeklyReflectFromStats(stats, {
     days,
     previous,
   });
+  try {
+    const brier = computeScenarioBrier(new ReportsRepo(db).getRecent(90), new GoldPricesRepo(db), 5);
+    if (brier.skillVsClimatology != null && brier.skillVsClimatology < 0) {
+      reflect = {
+        ...reflect,
+        watchNextWeek: [
+          ...reflect.watchNextWeek,
+          `情景概率 Brier 技巧分 ${brier.skillVsClimatology}（差于气候学）：阅读三情景时降权概率数字，以方向与仓位为主`,
+        ],
+      };
+    }
+  } catch { /* ignore */ }
 
   if (options.json) {
     console.log(JSON.stringify(reflect, null, 2));

@@ -73,7 +73,12 @@ export interface PositionRecommendInput {
   previousTargetPct?: number | null;
   /** 单日最大变动百分点，默认 10 */
   maxDailyDelta?: number;
+  /** 用户自述当前相对计划仓 %（再平衡带提示） */
+  userActualPct?: number | null;
 }
+
+/** 偏离目标仓超过该百分点才提示再平衡（v2.9 P2） */
+export const REBALANCE_BAND_PCT = 15;
 
 /** 日平滑默认上限（百分点） */
 export const POSITION_MAX_DAILY_DELTA = 10;
@@ -324,6 +329,16 @@ export function recommendPosition(input: PositionRecommendInput): PositionRecomm
     coreShare = Math.max(coreShare, 80);
   }
   const satelliteShare = 100 - coreShare;
+
+  if (
+    input.userActualPct != null
+    && Number.isFinite(input.userActualPct)
+    && Math.abs(input.userActualPct - target) > REBALANCE_BAND_PCT
+  ) {
+    constraints.push(
+      `再平衡带：当前约 ${input.userActualPct}% vs 目标 ${target}%（偏离>${REBALANCE_BAND_PCT}pp 可考虑调整）`,
+    );
+  }
 
   const label = labelFromPct(target);
   const emoji = emojiFromLabel(label);

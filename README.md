@@ -17,10 +17,13 @@
 ### 安装
 
 ```bash
-git clone <repo-url> && cd goldRush
+git clone https://github.com/371684029/oh-my-gold-rush.git
+cd oh-my-gold-rush
 npm install
 npm run build
 ```
+
+仓库 `docs/` 内含历史投资日报（`goldrush-analysis-*.md` 及 `.meta.json`），用于回测、校准与 Web 报告站；克隆后即自带，**请勿**在 `.gitignore` 中忽略日报（见 `docs/REPO-ARTIFACTS.md`）。
 
 ### 配置（可选）
 
@@ -33,6 +36,9 @@ export TAVILY_API_KEY=your_tavily_api_key_here
 # Webhook 告警（可选，也可写在 goldrush.config.json 的 alerts 段）
 export GOLDRUSH_WEBHOOK_URL=
 export GOLDRUSH_WEBHOOK_TYPE=generic   # generic | dingtalk | wecom
+
+# opencode CLI 路径（非默认安装位置时）
+export GOLDRUSH_OPENCODE_BIN=opencode
 ```
 
 **`goldrush.config.json`**（仓库根目录，可选，缺省全部走默认值）：
@@ -106,7 +112,8 @@ goldrush flow
 | `goldrush analysis -H short` | 仅短期视角（日线/入场止损） |
 | `goldrush analysis -H mid` | 仅中长期视角（周线/定投加减仓） |
 | `goldrush analysis --json` | JSON 格式输出 |
-| `goldrush analysis --md` | 保存报告为 Markdown 到 docs/ 目录 |
+| `goldrush analysis --md` | 保存报告为 Markdown 到 docs/ 目录（建议提交 git 留存） |
+| `goldrush analysis --detail` | 终端输出完整版（默认精简） |
 | `goldrush flow` | **主力动向监测**（CFTC + GLD ETF + 央行购金 + 背离检测） |
 | `goldrush flow --init` | 首次回填 CFTC + GLD 全部历史数据 |
 | `goldrush flow --json` | JSON 格式输出 |
@@ -117,6 +124,7 @@ goldrush flow
 | `goldrush calibrate --tearsheet` | 区间收益分布 + **纸面权益回放**（日频不重叠 + MaxDD，策略 vs 满仓 vs 半仓） |
 | `goldrush calibrate --brier` | **情景概率 Brier 校准**（预报上行概率 vs 实际上涨频率） |
 | `goldrush calibrate --md` | 导出 Tearsheet / IC / walk-forward / Brier 到 docs/ |
+| `goldrush calibrate --walk-forward-apply-offset` | walk-forward 应用训练窗分桶偏移（见 `calibrate --help`） |
 | `goldrush snapshot` | 手动保存当日数据快照 |
 | `goldrush init-history` | Yahoo GC=F 回填 60 天 |
 | `goldrush history` | 查看历史金价/报告/基金 |
@@ -549,6 +557,8 @@ npm test
 | [docs/ROADMAP-FINENG.md](./docs/ROADMAP-FINENG.md) | **金融工程 + 业界借鉴后续包**（仓位 v2 / MaxDD / IC…） |
 | [docs/OPTIMIZATION-2026-11.md](./docs/OPTIMIZATION-2026-11.md) | **2026-11 审计轮**（三轴可优化项清单：准确性/数据/收益风险） |
 | [docs/DATA-QUALITY.md](./docs/DATA-QUALITY.md) | **数据质量**（零价/门禁/锚定/Web 色点） |
+| [docs/REPO-ARTIFACTS.md](./docs/REPO-ARTIFACTS.md) | **仓库产物**（日报入库策略、`search-raw` 忽略说明） |
+| [docs/PLAN-V2.9-NEXT.md](./docs/PLAN-V2.9-NEXT.md) | **v2.9 规划与落地对照** |
 | [docs/FLOW-PLAN.md](./docs/FLOW-PLAN.md) | 主力动向监测设计规划 |
 | [docs/OPTIMIZATION.md](./docs/OPTIMIZATION.md) | 优化路线图（五维度 + 完成状态；链到 FINENG） |
 | [AGENTS.md](./AGENTS.md) | 开发/运维约定（硬规则、出站源） |
@@ -558,6 +568,21 @@ npm test
 | [PLAN.md](./PLAN.md) | 完整项目规划（偏早期） |
 | [METHODOLOGY-DEEP-DIVE.md](./METHODOLOGY-DEEP-DIVE.md) | 金融 AI 方法论 |
 | [PARADIGMS.md](./PARADIGMS.md) | 金融 Agent 范式参考 |
+
+---
+
+## 版本记录
+
+### v2.9.0（2026-12）
+
+- CI：`lint` + `test` + `sync:web:check`；PR 模板
+- LLM：`llm-backend` + `GOLDRUSH_OPENCODE_BIN`；`analysis --detail` 默认精简输出
+- 决策：情景概率气候学收缩；`calibrate --walk-forward-apply-offset`；digest 纸面权益摘要
+- 数据：`snippet-price-audit`、`price-provider` 瀑布
+- Web：meta `staleFields`、首页 hero regime/stale
+- 规划全文：`docs/PLAN-V2.9-NEXT.md`
+
+**日报产物**：`docs/goldrush-analysis-*.md` / `.meta.json` 与 flow 日报**应入库**供回测与 Web 对齐（见 `docs/REPO-ARTIFACTS.md`）；仅 `docs/search-raw/` 默认忽略。
 
 ---
 

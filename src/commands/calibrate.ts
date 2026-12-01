@@ -86,6 +86,7 @@ export async function calibrateCommand(options: CalibrateOptions): Promise<void>
         testReports: rows.slice(mid),
         prices: pricesRepo,
         horizonDays: 5,
+        applyTrainOffset: options.walkForwardApplyOffset ? trainCal : null,
       });
       walkForward = summarizeWalkForward(trainCal, testCal, oos);
       wfFactorDecay = evaluateWalkForwardFactorDecay(rows, pricesRepo);

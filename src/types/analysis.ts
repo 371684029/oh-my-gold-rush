@@ -226,6 +226,8 @@ export interface GoldAnalysisReport {
   causalChains?: import('../utils/gold-causal-rules.js').CausalChainMatch[];
   /** 情景概率来源 */
   scenarioProbSource?: 'llm' | 'historical' | 'insufficient';
+  /** v2.9：向气候学收缩的说明（Explain 展示） */
+  scenarioProbClimateShrink?: string;
   /** v2.4 八维全景分析（「三基 + 五专」正交体系） */
   dimensions?: EightDimensionProfile;
 }

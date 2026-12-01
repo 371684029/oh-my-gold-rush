@@ -27,6 +27,8 @@ export interface CalibrateOptions {
   ic: boolean;
   /** Walk-forward 样本外 MAE 卫生检查 */
   walkForward: boolean;
+  /** Walk-forward 测试窗应用训练窗分桶偏移后再记账命中 */
+  walkForwardApplyOffset?: boolean;
   /** 情景概率 Brier 校准（包 G：预报上行概率 vs 实际上涨频率） */
   brier: boolean;
   /** v2.6: 概率扇面 CRPS + P10–P90 区间覆盖率实证校准 */

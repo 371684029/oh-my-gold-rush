@@ -9,6 +9,8 @@ import {
   formatDigestConsole,
   formatDigestMarkdown,
 } from '../utils/weekly-digest.js';
+import { GoldPricesRepo } from '../db/gold-prices.js';
+import { buildDigestPaperEquityLines } from '../utils/digest-paper-equity.js';
 import type { GoldAnalysisReport } from '../types/analysis.js';
 
 function parseReport(json: string): GoldAnalysisReport | null {
@@ -31,6 +33,12 @@ export function digestCommand(days: number, md: boolean, json: boolean): void {
     const last = parseReport(sorted[sorted.length - 1].reportJson);
     digest = enrichDigestWithDiff(digest, first, last);
   }
+
+  const paperLines = buildDigestPaperEquityLines(reports, new GoldPricesRepo(db), Math.min(days, 90));
+  digest = {
+    ...digest,
+    bullets: [...digest.bullets, ...paperLines],
+  };
 
   if (json) {
     console.log(JSON.stringify(digest, null, 2));

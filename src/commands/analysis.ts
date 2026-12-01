@@ -40,7 +40,8 @@ import { resolveOverallScore } from '../utils/overall-score.js';
 import { directionFromScore } from '../utils/calibration-adjust.js';
 import { countConsecutiveDirectionDays } from '../utils/consecutive-direction.js';
 import { buildScenarioFeatureDraft, draftToScenarioFeature } from '../utils/scenario-feature-builder.js';
-import { computeScenarioProbabilities } from '../utils/scenario-probability.js';
+import { computeScenarioProbabilities, DEFAULT_CLIMATE_UPSIDE_PCT } from '../utils/scenario-probability.js';
+import { computeScenarioBrier } from '../utils/scenario-brier.js';
 import { matchCausalChains, formatCausalChainsConsole } from '../utils/gold-causal-rules.js';
 import {
   checkConsistency,
@@ -80,7 +81,6 @@ import type { PatternMatch } from '../types/calibration.js';
 import {
   evaluateDataQualityGate,
   formatDataQualityGateConsole,
-  nonActionableAdvice,
   type DataQualityGate,
 } from '../utils/data-quality-gate.js';
 import {
@@ -102,6 +102,13 @@ import {
   type PredictionTrackStats,
 } from '../utils/prediction-track.js';
 import { formatQuantScoreMarkdown } from '../indicators/quant-score.js';
+import {
+  applyNonActionableOverlay,
+  applyDualHoldOverlay,
+} from './analysis-overlays.js';
+import { printReport } from './analysis-console.js';
+import { runSmartAnalysis } from './analysis-smart.js';
+import { resolveOpencodeBin } from '../agents/base.js';
 
 export async function analysisCommand(options: {
   horizon: Horizon;
@@ -110,9 +117,11 @@ export async function analysisCommand(options: {
   save: boolean;
   md: boolean;
   smart: boolean;
+  detail: boolean;
 }): Promise<number> {
   const startedAt = new Date().toISOString();
   console.log('\n🔬 GoldRush 综合分析启动...\n');
+  console.log(`  🤖 LLM 后端: ${resolveOpencodeBin()}`);
 
   // Step 0: 自动补齐历史金价（Yahoo GC=F，无需 Tavily）
   console.log('  📜 Step 0: 补齐历史金价 (60 天)...');
@@ -309,11 +318,18 @@ export async function analysisCommand(options: {
     }
   } catch { /* ignore */ }
 
+  let climateUpPct = DEFAULT_CLIMATE_UPSIDE_PCT;
+  try {
+    const brierSnap = computeScenarioBrier(reportsRepo.getRecent(120), priceRepo, 5);
+    if (brierSnap.upRatePct != null) climateUpPct = brierSnap.upRatePct;
+  } catch { /* ignore */ }
+
   const orchestrateOpts: OrchestrateOptions = {
     macroRegime,
     recentReportsContext,
     scenarioProbs,
     causalChains,
+    climateUpPct,
   };
 
   // Step 3: 综合编排（orchestrator.ts 内部已有 try/catch + fallback，此处再加一层）
@@ -633,7 +649,7 @@ export async function analysisCommand(options: {
       console.log(JSON.stringify(wrapAnalysisOutputV1(manifest, report), null, 2));
     }
   } else {
-    printReport(report, options.horizon, scoreBreakdown, reportExtras);
+    printReport(report, options.horizon, scoreBreakdown, { ...reportExtras, detail: options.detail });
   }
 
   // 保存到文件 (JSON schema v1)
@@ -688,542 +704,6 @@ export async function analysisCommand(options: {
   await rebuttalAgent.cleanup();
   await orchestrator.cleanup();
   return 0;
-}
-
-/** Smart 平稳日：复用上一报告，返回 null 表示需转完整分析 */
-async function runSmartAnalysis(
-  options: {
-    horizon: Horizon;
-    json: boolean;
-    jsonLegacy: boolean;
-    save: boolean;
-    md: boolean;
-  },
-  gate: import('../utils/analysis-gate.js').AnalysisGateResult,
-  priceRepo: GoldPricesRepo,
-  startedAt: string,
-): Promise<number | null> {
-  const db = getDb();
-  const reportsRepo = new ReportsRepo(db);
-  const today = todayDate();
-  const prevRow = reportsRepo.getRecent(14).find(r => r.date < today);
-  if (!prevRow) return null;
-
-  const previous = parseReportJson(prevRow.reportJson);
-  if (!previous) return null;
-
-  let goldDeviation: number | null = null;
-  try {
-    goldDeviation = latestDeviationFromMA(forwardFillCloses(priceRepo.getRecent(60)), 20);
-  } catch { /* ignore */ }
-
-  const macroRegime = detectMacroRegime(previous.marketData, goldDeviation);
-  const report = buildSmartReport(previous, macroRegime, gate, prevRow.date);
-  report.macroRegime = macroRegime;
-
-  const scoreBreakdown = buildScoreBreakdown(
-    report.technical,
-    report.fundamental,
-    report.sentiment,
-    report.rebuttal,
-  );
-  const judgeVerdict = buildJudgeVerdict(
-    report.technical,
-    report.fundamental,
-    report.sentiment,
-    report.rebuttal,
-    scoreBreakdown,
-  );
-
-  // Smart 也补齐：门禁 / 双分 / 一致性 / 仓位 / 可信度 / 预测对错（零 LLM，本地规则）
-  const conf = report.dataQuality?.overallConfidence ?? 70;
-  const dataQualityGate = evaluateDataQualityGate({
-    marketData: report.marketData,
-    overallConfidence: conf,
-    warnings: report.dataQuality?.warnings ?? [],
-  });
-  const dimConsistency = checkConsistency([
-    { name: '技术面', score: report.technical.score },
-    { name: '基本面', score: report.fundamental.score },
-    { name: '情绪面', score: report.sentiment.score },
-    {
-      name: '基金面',
-      score: report.fund?.valuation?.level === 'low' ? 70
-        : report.fund?.valuation?.level === 'high' ? 25 : 50,
-    },
-  ]);
-  const dualVerdict = evaluateDualScore(
-    report.overall.score,
-    report.overall.quantScore,
-    {
-      consistencyWeak: dimConsistency.level === 'weak',
-      dataActionable: dataQualityGate.actionable,
-    },
-  );
-  if (!dataQualityGate.actionable) {
-    applyNonActionableOverlay(report, dataQualityGate);
-  }
-
-  // 中期档纯本地慢变量，Smart 路径同样可以算，不必等完整 LLM 分析
-  const smartHistory = priceRepo.getRecent(800);
-  report.midTermOutlook = buildMidTermOutlook({
-    closes: forwardFillCloses(smartHistory),
-    dxy: pickMacroSeries(smartHistory, r => r.dollarIndex).values,
-    tips: pickMacroSeries(smartHistory, r => r.tipsYield).values,
-    previous: previous.midTermOutlook ?? null,
-  });
-
-  const primaryHorizon = report.longTermOutlook?.horizons?.find(h => h.years === 3)
-    ?? report.longTermOutlook?.horizons?.[0];
-  const closesForRisk = forwardFillCloses(priceRepo.getRecent(120));
-  const previousTargetPct = extractPreviousTargetPct(previous)
-    ?? (typeof previous.overall?.positionTargetPct === 'number' ? previous.overall.positionTargetPct : null);
-  const positionRec = recommendPosition({
-    llmScore: report.overall.score,
-    quantScore: report.overall.quantScore ?? null,
-    dataActionable: dataQualityGate.actionable,
-    dualPolicy: dualVerdict.actionPolicy,
-    flowScore: null,
-    longTermStance: primaryHorizon?.allocationStance ?? null,
-    consistencyLevel: dimConsistency.level,
-    direction: report.overall.direction,
-    closes: closesForRisk,
-    previousTargetPct,
-  });
-  report.overall.positionTargetPct = positionRec.targetPct;
-  if (dataQualityGate.actionable && dualVerdict.actionOverride) {
-    alignDualOverrideWithPosition(dualVerdict, positionRec);
-    applyDualHoldOverlay(report, dualVerdict);
-  }
-
-  let predictionTrack: PredictionTrackStats | null = null;
-  try {
-    predictionTrack = buildPredictionTrackStats(db, 90, 5);
-    savePredictionTrackJson(predictionTrack);
-  } catch (err) {
-    console.warn('  ⚠️ Smart 预测对错统计失败:', err instanceof Error ? err.message : err);
-  }
-
-  const currPriceRow = priceRepo.getByDate(today) ?? null;
-  const prevPriceRow = priceRepo.getByDate(prevRow.date) ?? null;
-  const dayDelta = buildDayDelta({
-    prevDate: prevRow.date,
-    currDate: today,
-    previous,
-    current: report,
-    currPositionPct: positionRec.targetPct,
-    dual: dualVerdict,
-    prevPrice: prevPriceRow,
-    currPrice: currPriceRow,
-    prevFlowScore: previous.overall?.quantFactors?.flow?.normalizedScore ?? null,
-    currFlowScore: report.overall.quantFactors?.flow?.normalizedScore ?? null,
-    llmHitRate: predictionTrack?.llm.hitRate ?? null,
-    quantHitRate: predictionTrack?.quant.hitRate ?? null,
-  });
-  console.log(formatDayDeltaConsole(dayDelta));
-
-  const calCtx = report.overall.calibration;
-  const reliabilityCard = buildReliabilityCard({
-    llmScore: report.overall.score,
-    direction: report.overall.direction,
-    quantScore: report.overall.quantScore ?? null,
-    dataGate: dataQualityGate,
-    dual: dualVerdict,
-    consistency: dimConsistency,
-    calibrationSampleSize: calCtx?.sampleSize ?? null,
-    calibrationBias: calCtx?.systematicBias ?? null,
-    position: positionRec,
-    trackHitRate: predictionTrack?.llm.hitRate ?? null,
-    trackSampleSize: predictionTrack?.llm.total ?? null,
-    dayDelta,
-  });
-
-  const tipsDeltaSmart =
-    prevPriceRow?.tipsYield != null && currPriceRow?.tipsYield != null
-      ? currPriceRow.tipsYield - prevPriceRow.tipsYield
-      : null;
-  const transmission = buildEventGoldTransmission({
-    marketData: report.marketData,
-    sentiment: report.sentiment,
-    macroRegime,
-    tailRisks: report.tailRisks ?? report.rebuttal?.tailRisks,
-    causalChains: report.causalChains,
-    tipsDelta: tipsDeltaSmart,
-  });
-  console.log(formatTransmissionConsole(transmission));
-
-  let reflectOneLiner: string | null = null;
-  try {
-    const prevReflect = loadPreviousReflect();
-    if (prevReflect?.headline) reflectOneLiner = prevReflect.headline;
-  } catch { /* ignore */ }
-  const readingChecklist = buildReadingChecklist({
-    reliability: reliabilityCard,
-    position: positionRec,
-    dayDelta,
-    dual: dualVerdict,
-    dataGate: dataQualityGate,
-    transmission,
-    reflectOneLiner,
-  });
-  console.log(formatReadingChecklistConsole(readingChecklist));
-
-  const reportExtras = {
-    macroRegime,
-    judgeVerdict,
-    scoreBreakdown,
-    longTermOutlook: report.longTermOutlook,
-    midTermOutlook: report.midTermOutlook,
-    dataQualityGate,
-    dualVerdict,
-    positionRec,
-    predictionTrack: predictionTrack ?? undefined,
-    reliabilityCard,
-    consistency: dimConsistency,
-    dayDelta,
-    transmission,
-    readingChecklist,
-  };
-
-  reportsRepo.insert({
-    date: today,
-    horizon: options.horizon,
-    reportJson: JSON.stringify(report),
-    overallScore: report.overall.score,
-    quantScore: report.overall.quantScore ?? null,
-    midTermScore: report.midTermOutlook?.score ?? null,
-    direction: report.overall.direction,
-  });
-
-  const manifest = buildRunManifest({
-    horizon: options.horizon,
-    startedAt,
-    report,
-    scoreBreakdown,
-    macroRegime,
-    judgeVerdict,
-    similarPatterns: [],
-    longTermOutlook: report.longTermOutlook,
-  });
-
-  console.log('  ✅ Smart 简版报告已生成（零 LLM，已补仓位/可信度/对错统计）');
-  console.log(formatReliabilityConsole(reliabilityCard));
-  console.log(formatPositionConsole(positionRec));
-
-  if (options.json) {
-    console.log(JSON.stringify(wrapAnalysisOutputV1(manifest, report), null, 2));
-  } else {
-    printReport(report, options.horizon, scoreBreakdown, reportExtras);
-  }
-
-  if (options.save) {
-    const fs = await import('node:fs');
-    const filename = `goldrush-analysis-${today}.json`;
-    fs.writeFileSync(filename, JSON.stringify(wrapAnalysisOutputV1(manifest, report), null, 2), 'utf-8');
-    console.log(`\n💾 报告已保存到 ${filename}`);
-  }
-
-  if (options.md) {
-    const fs = await import('node:fs');
-    const docsDir = 'docs';
-    if (!fs.existsSync(docsDir)) fs.mkdirSync(docsDir, { recursive: true });
-    const filename = `${docsDir}/goldrush-analysis-${today}.md`;
-    const attached = attachProbPath({
-      db,
-      asOf: today,
-      score: report.overall.score,
-      docsDir,
-      dataQualityGate,
-    });
-    fs.writeFileSync(
-      filename,
-      formatReportMarkdown(report, options.horizon, {
-        ...reportExtras,
-        probPath: attached?.meta ?? null,
-        probPathSvgs: attached ? { svg5: attached.svg5, svg20: attached.svg20 } : undefined,
-      }),
-      'utf-8',
-    );
-    const meta = buildReportMeta({
-      report,
-      dualVerdict,
-      dataQualityGate,
-      positionRec,
-      reliabilityCard,
-      probPath: attached?.meta ?? null,
-    });
-    const metaPath = saveReportMeta(filename, meta);
-    console.log(`\n📝 报告已保存为 Markdown: ${filename}`);
-    console.log(`   结构化 sidecar: ${metaPath}`);
-    if (attached?.meta) {
-      console.log(`   概率路径: n=${attached.meta.sampleSize} (${attached.meta.degraded})`);
-    }
-  }
-
-  return 0;
-}
-
-/** 红档：覆盖短中期操作文案 */
-function applyNonActionableOverlay(report: GoldAnalysisReport, gate: DataQualityGate): void {
-  const na = nonActionableAdvice();
-  if (report.overall?.shortTerm) {
-    report.overall.shortTerm.action = na.action;
-    report.overall.shortTerm.riskWarning = `${na.headline}；原因：${gate.reasons.join('；')}`;
-  }
-  if (report.overall?.midTerm) {
-    report.overall.midTerm.investAdvice = {
-      ...report.overall.midTerm.investAdvice,
-      dipInvest: 'pause',
-      positionAdjust: 'hold',
-      recommendedFund: report.overall.midTerm.investAdvice?.recommendedFund ?? 'N/A',
-    };
-    report.overall.midTerm.riskWarning = `${na.headline}；原因：${gate.reasons.join('；')}`;
-  }
-}
-
-/** 双打分冲突：与仓位结论对齐后的覆盖（维持定投，不站队） */
-function applyDualHoldOverlay(report: GoldAnalysisReport, dual: DualScoreVerdict): void {
-  const ov = dual.actionOverride;
-  if (!ov) return;
-  if (report.overall?.shortTerm) {
-    report.overall.shortTerm.action = ov.action;
-    report.overall.shortTerm.riskWarning = ov.headline;
-  }
-  if (report.overall?.midTerm) {
-    report.overall.midTerm.investAdvice = {
-      ...report.overall.midTerm.investAdvice,
-      dipInvest: 'continue',
-      positionAdjust: 'hold',
-      recommendedFund: report.overall.midTerm.investAdvice?.recommendedFund ?? 'N/A',
-    };
-    report.overall.midTerm.riskWarning = ov.headline;
-  }
-}
-
-function printReport(
-  report: GoldAnalysisReport,
-  horizon: Horizon,
-  scoreBreakdown?: ReturnType<typeof buildScoreBreakdown>,
-  extras?: {
-    macroRegime?: import('../utils/macro-regime.js').MacroRegime;
-    judgeVerdict?: import('../utils/judge-verdict.js').JudgeVerdict;
-    similarPatterns?: PatternMatch[];
-    longTermOutlook?: import('../types/analysis.js').LongTermOutlook;
-    midTermOutlook?: MidTermOutlook;
-    dataQualityGate?: DataQualityGate;
-    dualVerdict?: DualScoreVerdict;
-    positionRec?: PositionRecommendation;
-    predictionTrack?: PredictionTrackStats;
-    reliabilityCard?: ReliabilityCard;
-    dayDelta?: DayDelta;
-  },
-): void {
-  const { overall, technical, fundamental, sentiment, fund: fundAnalysis, rebuttal, tailRisks } = report;
-
-  console.log(header('🎯 GoldRush 综合分析报告', formatNow()));
-
-  if (extras?.dayDelta) {
-    console.log('\n' + formatDayDeltaConsole(extras.dayDelta));
-  }
-  if (extras?.reliabilityCard) {
-    console.log('\n' + formatReliabilityConsole(extras.reliabilityCard));
-  }
-  if (extras?.dataQualityGate) {
-    console.log('\n' + formatDataQualityGateConsole(extras.dataQualityGate));
-  }
-  if (extras?.dualVerdict) {
-    console.log('\n' + formatDualScoreConsole(extras.dualVerdict));
-  }
-  if (extras?.positionRec) {
-    console.log('\n' + formatPositionConsole(extras.positionRec));
-  }
-  if (extras?.predictionTrack) {
-    console.log('\n' + formatPredictionTrackConsole(extras.predictionTrack));
-  }
-
-  const bd = scoreBreakdown ?? buildScoreBreakdown(technical, fundamental, sentiment, rebuttal);
-  console.log('\n' + formatScoreBreakdownConsole(bd, '  '));
-
-  if (extras?.macroRegime) {
-    console.log(`\n  🌐 宏观阶段: ${formatMacroRegimeLine(extras.macroRegime)}`);
-  }
-  if (report.causalChains?.length) {
-    console.log('\n' + formatCausalChainsConsole(report.causalChains, '  '));
-  }
-  if (extras?.judgeVerdict) {
-    console.log('\n' + formatJudgeVerdictConsole(extras.judgeVerdict, '  '));
-  }
-  if (extras?.similarPatterns && extras.similarPatterns.length > 0) {
-    console.log(`\n  📜 历史相似日（Top ${Math.min(3, extras.similarPatterns.length)}）`);
-    for (const p of extras.similarPatterns.slice(0, 3)) {
-      const ret = p.actual5dReturn != null ? `${p.actual5dReturn > 0 ? '+' : ''}${p.actual5dReturn.toFixed(2)}%` : '待回填';
-      console.log(`  · ${p.date} 相似 ${(p.similarity * 100).toFixed(0)}% | 5日后 ${ret} | 当时评分 ${p.score}`);
-    }
-  }
-
-  if (extras?.midTermOutlook) {
-    console.log('\n' + formatMidTermOutlookConsole(extras.midTermOutlook));
-  }
-
-  if (extras?.longTermOutlook) {
-    console.log('\n' + formatLongTermOutlookConsole(extras.longTermOutlook));
-  }
-
-  // 综合研判 + 统一操作建议（resolveOperationalAdvice 单一出口）
-  const scoreDisplay = overall?.score ?? 'N/A';
-  const directionDisplay = overall?.direction ?? 'neutral';
-  const gate = extras?.dataQualityGate;
-  const dual = extras?.dualVerdict;
-  const advice = resolveOperationalAdvice({
-    llmScore: overall?.score,
-    direction: overall?.direction,
-    dataActionable: gate?.actionable,
-    dualActionOverride: dual?.actionOverride ?? null,
-    dualPolicy: dual?.actionPolicy ?? null,
-    position: extras?.positionRec
-      ? {
-          headline: extras.positionRec.headline,
-          action: extras.positionRec.action,
-          emoji: extras.positionRec.emoji,
-          label: extras.positionRec.label,
-          tilt: extras.positionRec.tilt,
-          targetPct: extras.positionRec.targetPct,
-        }
-      : null,
-  });
-  console.log(`\n  综合研判(LLM): ${directionMark(directionDisplay)} ${scoreDisplay}/100`);
-  if (overall?.score) {
-    console.log(`  ${scoreBar(overall.score)}`);
-  }
-  // 双打分：始终并排
-  if (overall?.quantScore != null) {
-    const delta = overall.score - overall.quantScore;
-    const deltaStr = delta > 0 ? `LLM偏高 +${delta}` : delta < 0 ? `LLM偏低 ${delta}` : '一致';
-    const quantDir = directionFromScore(overall.quantScore);
-    console.log(`  🔢 量化评分: ${scoreBar(overall.quantScore)}`);
-    console.log(`     量化=${overall.quantScore} ${directionMark(quantDir)} | LLM=${overall.score} | 偏差=${deltaStr} | 策略=${dual?.actionPolicy ?? 'n/a'}`);
-    if (overall.quantFactors) {
-      console.log(formatQuantScoreConsole({
-        score: overall.quantScore,
-        direction: quantDir,
-        factors: overall.quantFactors,
-        coverage: overall.quantCoverage ?? 1,
-        missingFactors: overall.quantMissingFactors ?? [],
-        staleFactors: overall.quantStaleFactors ?? [],
-      }, '  '));
-    }
-  }
-  if (advice) {
-    console.log(`  💡 ${advice.emoji} ${advice.action}`);
-    console.log(`     [${advice.source}] ${advice.headline}`);
-    if (advice.source === 'data_gate') {
-      console.log(chalk.red(`  ⛔ ${advice.headline}`));
-    } else if (advice.source === 'dual_conflict') {
-      console.log(chalk.yellow(`  ⚖️ ${advice.headline}`));
-    }
-  }
-
-  // 四维度一致性检查
-  const consistency = checkConsistency([
-    { name: '技术面', score: technical.score },
-    { name: '基本面', score: fundamental.score },
-    { name: '情绪面', score: sentiment.score },
-    { name: '基金面', score: fundAnalysis.valuation?.level === 'low' ? 70 : fundAnalysis.valuation?.level === 'high' ? 25 : 50 },
-  ]);
-  console.log(`  📊  ${consistencyEmoji(consistency.level)} 维度一致性: ${consistency.summary}`);
-
-  // 校准上下文（评分区间 + 可信度）
-  if (overall?.calibration?.historicalAccuracy != null) {
-    const cal = overall.calibration;
-    const pct5 = Math.round(cal.historicalAccuracy! * 100);
-    const pct20 = cal.historicalAccuracy20d != null ? Math.round(cal.historicalAccuracy20d * 100) : null;
-    const t20 = pct20 != null ? `，20日${pct20}%` : '';
-    const sampleNote = (cal.sampleSize ?? 0) < 5
-      ? chalk.yellow(` ⚠️ 样本仅${cal.sampleSize}次，仅供参考`)
-      : (cal.sampleSize ?? 0) < 20
-        ? chalk.yellow(` (样本${cal.sampleSize}次，波动较大)`)
-        : '';
-    console.log(`  📊 校准: ${cal.scoreRange}区间 5日涨概率${pct5}%${t20} (${cal.systematicBias})${sampleNote}`);
-    if (cal.calibrationApplied && cal.calibrationOffset != null && cal.calibrationOffset !== 0) {
-      console.log(`  📐 数值校准: 反驳后${cal.rawScore}分 → 偏移${cal.calibrationOffset > 0 ? '+' : ''}${cal.calibrationOffset} → 展示${overall.score}分`);
-    }
-  } else if (overall?.score) {
-    console.log(`  📊 校准: 样本积累中（需≥5次），评分仅供参考`);
-  }
-
-  // 情景分析
-  console.log(`\n  ⚡ 情景分析`);
-  const scenarios = overall?.scenarios;
-  if (scenarios) {
-    const { base, upside, downside } = scenarios;
-    console.log(`  基准 (${base.probability}%): ${base.description} → ${base.action}`);
-    console.log(`  上行 (${upside.probability}%): ${upside.description} (触发: ${upside.trigger})`);
-    console.log(`  下行 (${downside.probability}%): ${downside.description} (触发: ${downside.trigger})`);
-  } else {
-    console.log(`  (情景数据暂不可用)`);
-  };
-
-  // 四维度摘要
-  console.log(`\n  📈 四维度摘要`);
-  console.log(`  技术面: ${technical.score}/100 ${directionMark(technical.direction)} — ${technical.summary}`);
-  console.log(`  基本面: ${fundamental.score}/100 ${directionMark(fundamental.direction)} — ${fundamental.summary}`);
-  console.log(`  情绪面: ${sentiment.score}/100 ${directionMark(sentiment.direction)} — ${sentiment.summary}`);
-  console.log(`  基金面: 估值${valuationMark(fundAnalysis.valuation.level)}`);
-
-  // 反驳摘要
-  console.log(`\n  🔴 强制反驳摘要`);
-  console.log(`  反驳强度: ${rebuttal.rebuttalStrength} | 看空力度: ${rebuttal.bearScore}/100`);
-  for (const point of (rebuttal.bearPoints ?? []).slice(0, 3)) {
-    console.log(`  · ${point.point} (${point.probability}%概率)`);
-  }
-  for (const vul of (rebuttal.bullVulnerabilities ?? []).slice(0, 2)) {
-    console.log(`  · 看多漏洞: ${vul.vulnerability}`);
-  }
-  if (rebuttal.adjustedScore) {
-    console.log(`  → 详见上方「评分构成」明细`);
-  }
-
-  // 双轨策略
-  if (horizon !== 'mid' && overall?.shortTerm) {
-    console.log(`\n  ⏱️ 短期策略 (日线级别)`);
-    console.log(`  操作: ${overall.shortTerm.action ?? 'N/A'}`);
-    console.log(`  入场: ${overall.shortTerm.entryZone ?? 'N/A'}`);
-    console.log(`  目标: ${overall.shortTerm.target ?? 'N/A'}`);
-    console.log(`  止损: ${overall.shortTerm.stopLoss ?? 'N/A'}`);
-    console.log(`  品种: ${overall.shortTerm.recommendedProduct ?? 'N/A'}`);
-    console.log(`  ⚠️ ${overall.shortTerm.riskWarning ?? 'N/A'}`);
-  }
-
-  if (horizon !== 'short' && overall?.midTerm) {
-    console.log(`\n  📅 中长期策略 (周线级别)`);
-    const mid = overall.midTerm;
-    console.log(`  定投: ${mid.investAdvice?.dipInvest === 'increase' ? '加码' : mid.investAdvice?.dipInvest === 'pause' ? '暂停' : '继续'}`);
-    console.log(`  仓位: ${mid.investAdvice?.positionAdjust === 'add' ? '加仓' : mid.investAdvice?.positionAdjust === 'reduce' ? '减仓' : '维持'}`);
-    console.log(`  推荐基金: ${mid.investAdvice?.recommendedFund ?? 'N/A'}`);
-    console.log(`  支撑区: ${mid.keyLevels?.supportZone ?? 'N/A'}`);
-    console.log(`  阻力区: ${mid.keyLevels?.resistanceZone ?? 'N/A'}`);
-    console.log(`  ⚠️ ${mid.riskWarning ?? 'N/A'}`);
-  }
-
-  // 尾部风险
-  const tailRiskList = tailRisks ?? [];
-  if (tailRiskList.length > 0) {
-    console.log(`\n  ⚠️ 尾部风险`);
-    for (const risk of tailRiskList) {
-      console.log(`  ${risk.probability}% → ${risk.risk}: ${risk.impact} (触发: ${risk.trigger})`);
-      console.log(`    对冲: ${risk.mitigation}`);
-    }
-
-    // 尾部风险指数（互斥修正，避免虚高）
-    const maxCap = getConfig().investment.maxTailRiskIndex * 2.5;
-    const { index, rawUnion } = computeTailRiskIndex(tailRiskList, maxCap);
-    console.log(`  综合尾部风险指数: ${index.toFixed(1)}%`);
-    if (rawUnion - index > 5) {
-      console.log(`  （朴素并概率 ${rawUnion.toFixed(1)}%，已做互斥修正）`);
-    }
-  }
-
-  console.log(separator('═', 55));
 }
 
 /** 渲染报告为 Markdown 格式 */

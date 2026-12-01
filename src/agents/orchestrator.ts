@@ -26,7 +26,13 @@ import { adjustScoreWithRebuttal } from '../utils/rebuttal-score.js';
 import { scoreBucketRange } from '../utils/score-buckets.js';
 import { countConsecutiveDirectionDays } from '../utils/consecutive-direction.js';
 import { forwardFillCloses, latestDeviationFromMA, pickMacroSeries } from '../utils/price-series.js';
-import { applyScenarioProbabilities, formatScenarioProbLine, type ScenarioProbabilities } from '../utils/scenario-probability.js';
+import {
+  applyScenarioProbabilities,
+  formatScenarioProbLine,
+  shrinkScenarioProbabilitiesTowardClimate,
+  DEFAULT_CLIMATE_UPSIDE_PCT,
+  type ScenarioProbabilities,
+} from '../utils/scenario-probability.js';
 import type { MacroRegime } from '../utils/macro-regime.js';
 import type { CausalChainMatch } from '../utils/gold-causal-rules.js';
 import type { TechnicalAnalysis, FundamentalAnalysis, SentimentAnalysis, Direction, ShortTermStrategy, MidTermStrategy, Scenarios, RebuttalAnalysis, GoldAnalysisReport } from '../types/analysis.js';
@@ -103,6 +109,8 @@ export interface OrchestrateOptions {
   macroRegime: MacroRegime;
   recentReportsContext: string;
   scenarioProbs?: ScenarioProbabilities;
+  /** 气候学上行占比 %（Brier 收缩用） */
+  climateUpPct?: number;
   causalChains?: CausalChainMatch[];
 }
 
@@ -693,6 +701,9 @@ ${horizon === 'short' ? '仅短期视角' : horizon === 'mid' ? '仅中长期视
       scenarios = applyScenarioProbabilities(scenarios, opts.scenarioProbs);
       scenarioProbSource = opts.scenarioProbs.source;
     }
+    const climateUp = opts.climateUpPct ?? DEFAULT_CLIMATE_UPSIDE_PCT;
+    const shrunk = shrinkScenarioProbabilitiesTowardClimate(scenarios, climateUp, 0.5);
+    scenarios = shrunk.scenarios;
 
     // 构建完整报告
     const report: GoldAnalysisReport = {
@@ -701,6 +712,7 @@ ${horizon === 'short' ? '仅短期视角' : horizon === 'mid' ? '仅中长期视
       macroRegime: opts.macroRegime,
       causalChains: opts.causalChains,
       scenarioProbSource,
+      scenarioProbClimateShrink: shrunk.disclosure,
       dataQuality: {
         overallConfidence: 80,
         warnings: [],

@@ -1,5 +1,9 @@
 import { describe, it, expect } from 'vitest';
-import { computeScenarioProbabilities, applyScenarioProbabilities } from '../src/utils/scenario-probability';
+import {
+  computeScenarioProbabilities,
+  applyScenarioProbabilities,
+  shrinkScenarioProbabilitiesTowardClimate,
+} from '../src/utils/scenario-probability';
 import type { PatternMatch } from '../src/types/calibration';
 import type { Scenarios } from '../src/types/analysis';
 
@@ -25,6 +29,13 @@ describe('computeScenarioProbabilities', () => {
     expect(r.source).toBe('historical');
     expect(r.downside).toBeGreaterThanOrEqual(15);
     expect(r.base + r.upside + r.downside).toBe(100);
+  });
+});
+
+describe('shrinkScenarioProbabilitiesTowardClimate', () => {
+  it('概率总和 100', () => {
+    const r = shrinkScenarioProbabilitiesTowardClimate(baseScenarios, 46, 0.5);
+    expect(r.scenarios.base.probability + r.scenarios.upside.probability + r.scenarios.downside.probability).toBe(100);
   });
 });
 

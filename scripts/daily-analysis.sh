@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # GoldRush 每日分析 — 每天 11:30 由 cron 触发
-# 生成 Markdown 报告到 docs/ 目录
+# 生成 Markdown 报告到 docs/ 目录（日报可 git 提交，见 docs/REPO-ARTIFACTS.md）
 
 set -e
 

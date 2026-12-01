@@ -34,6 +34,7 @@ const {
   gateFromMeta,
   dualFromMeta,
 } = require('./web/report-meta.cjs');
+const { formatHeroStaleChip, formatHeroRegimeChip } = require('./web/home-hero-extras.cjs');
 const { renderProbPathPanel } = require('./web/prob-path-panel.cjs');
 const { renderAppTabs } = require('./web/nav-tabs.cjs');
 const { loadDailyForecastDataset, loadMonthlyForecastDataset } = require('./web/forecast-data.cjs');
@@ -1384,7 +1385,7 @@ function renderIndex(fileInfos) {
     <div class="hero-badge">最新研判 ${qualityDot(latest.qualityGate)}</div>
     <div class="hero-left">${scoreBadge(latest.score)}${quantBadge(latest)}</div>
     <div class="hero-body">
-      <div class="hero-date">${esc(latest.dateLabel)} ${latest.qualityGate ? `<span class="hero-dq">${latest.qualityGate.emoji} ${latest.qualityGate.label}${latest.confidence != null ? ' · ' + latest.confidence + '%' : ''}</span>` : ''} ${posChip(latest)}</div>
+      <div class="hero-date">${esc(latest.dateLabel)} ${latest.qualityGate ? `<span class="hero-dq">${latest.qualityGate.emoji} ${latest.qualityGate.label}${latest.confidence != null ? ' · ' + latest.confidence + '%' : ''}</span>` : ''} ${formatHeroStaleChip(latest.qualityGate)} ${formatHeroRegimeChip(latest.macro)} ${posChip(latest)}</div>
       ${dualLine(latest)}
       ${deltaLine(latest)}
       ${outcomeLine(latest)}
