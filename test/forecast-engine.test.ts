@@ -197,8 +197,8 @@ describe('web/forecast-data + web/forecast-engine (5-year fused real dataset)', 
   });
 
   it('generates daily forecast archive entries with provenance flags', () => {
-    const archive = forecastEngine.buildDailyForecastArchive(records, 18);
-    expect(archive.length).toBe(18);
+    const archive = forecastEngine.buildDailyForecastArchive(records, 30);
+    expect(archive.length).toBe(30);
     expect(archive[0]!.date).toBe(records[records.length - 1]!.date);
     expect(archive[0]!.hasAiReport).toBe(false);
     expect(archive.some(a => a.hasAiReport)).toBe(true);

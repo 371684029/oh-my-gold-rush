@@ -65,7 +65,15 @@ export function outlookCommand(options: { json: boolean; md: boolean }): number 
     const docsDir = 'docs';
     if (!fs.existsSync(docsDir)) fs.mkdirSync(docsDir, { recursive: true });
     const outPath = `${docsDir}/goldrush-outlook-latest.md`;
-    fs.writeFileSync(outPath, formatLongTermOutlookMarkdown(outlook), 'utf-8');
+    const spotVal = report.marketData?.london?.price?.value ?? priceHistory[0]?.londonClose ?? null;
+    const spotTxt = spotVal != null && Number.isFinite(spotVal) ? `$${spotVal.toFixed(1)}/oz` : 'N/A';
+    const headerMd = [
+      '# 🔭 GoldRush 长期方向预期（1 / 3 / 5 年）',
+      '',
+      `> 基准分析日期：${latest.date}　|　基准伦敦金：${spotTxt}　|　宏观阶段：${macroRegime.label}`,
+      '',
+    ].join('\n');
+    fs.writeFileSync(outPath, headerMd + formatLongTermOutlookMarkdown(outlook), 'utf-8');
     console.log(`\n📝 已写入 ${outPath}`);
   }
 

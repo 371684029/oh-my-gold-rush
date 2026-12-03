@@ -163,6 +163,10 @@ export async function notifyDailyResult(exitCode: number): Promise<NotifyResult>
     const docsDir = path.resolve(process.cwd(), 'docs');
     const snaps = readSealedSnapshots(getForecastLedgerPath(docsDir));
     const latestSnap = snaps.length ? snaps[snaps.length - 1] : null;
+    if (snaps.length > 0) {
+      const uniqueSealDays = new Set(snaps.map(s => s.asOfDate)).size;
+      lines.push(`🔐 实盘封板台账：累计 ${snaps.length} 笔（覆盖 ${uniqueSealDays} 个交易日，达 10 笔到期即自动启用实盘硬验收）`);
+    }
     if (latestSnap && latestSnap.asOfDate === today && latestSnap.revisionDiff?.major) {
       forecastMajorRevision = true;
       const rd = latestSnap.revisionDiff;
@@ -170,7 +174,7 @@ export async function notifyDailyResult(exitCode: number): Promise<NotifyResult>
       lines.push(`📐 走势预测重大修正（5日）：${rd.prevP50Pct >= 0 ? '+' : ''}${rd.prevP50Pct}% → ${rd.currP50Pct >= 0 ? '+' : ''}${rd.currP50Pct}%（Δ ${rd.deltaP50Pct >= 0 ? '+' : ''}${rd.deltaP50Pct}%${rd.directionFlipped ? ' · 方向翻转' : ''} · ${reasonTxt}）`);
     }
     const fbEvents = readFeedbackLedgerFile(getFeedbackLedgerPath(docsDir));
-    const todayFb = [...fbEvents].reverse().find(e => e.date === today && (e.category === 'drift_resolved' || e.category === 'drift_alert'));
+    const todayFb = [...fbEvents].reverse().find(e => e.date === today && (e.category === 'drift_resolved' || e.category === 'drift_alert' || e.category === 'auto_rollback'));
     if (todayFb) {
       lines.push(`🔄 反馈闭环状态变更：${todayFb.categoryLabel}（${todayFb.triggerSummary}）`);
     }

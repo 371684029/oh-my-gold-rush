@@ -5,10 +5,10 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.OPTIONAL_STALE_YELLOW_DAYS = exports.GOLD_STALE_YELLOW_HOURS = exports.GOLD_STALE_RED_HOURS = void 0;
 exports.pickStaleFieldLabels = pickStaleFieldLabels;
-const data_quality_gate_js_1 = require("./data-quality-gate.cjs");
-Object.defineProperty(exports, "GOLD_STALE_RED_HOURS", { enumerable: true, get: function () { return data_quality_gate_js_1.GOLD_STALE_RED_HOURS; } });
-Object.defineProperty(exports, "GOLD_STALE_YELLOW_HOURS", { enumerable: true, get: function () { return data_quality_gate_js_1.GOLD_STALE_YELLOW_HOURS; } });
-Object.defineProperty(exports, "OPTIONAL_STALE_YELLOW_DAYS", { enumerable: true, get: function () { return data_quality_gate_js_1.OPTIONAL_STALE_YELLOW_DAYS; } });
+const stale_thresholds_js_1 = require("./stale-thresholds.cjs");
+Object.defineProperty(exports, "GOLD_STALE_RED_HOURS", { enumerable: true, get: function () { return stale_thresholds_js_1.GOLD_STALE_RED_HOURS; } });
+Object.defineProperty(exports, "GOLD_STALE_YELLOW_HOURS", { enumerable: true, get: function () { return stale_thresholds_js_1.GOLD_STALE_YELLOW_HOURS; } });
+Object.defineProperty(exports, "OPTIONAL_STALE_YELLOW_DAYS", { enumerable: true, get: function () { return stale_thresholds_js_1.OPTIONAL_STALE_YELLOW_DAYS; } });
 function parseDate(v) {
     if (v instanceof Date)
         return Number.isNaN(v.getTime()) ? null : v;
@@ -40,10 +40,10 @@ function pickStaleFieldLabels(marketData, now = new Date()) {
         const age = ageHours(c.verifiedAt, ref);
         if (age == null)
             continue;
-        if (c.critical && age > data_quality_gate_js_1.GOLD_STALE_YELLOW_HOURS) {
+        if (c.critical && age > stale_thresholds_js_1.GOLD_STALE_YELLOW_HOURS) {
             staleFields.push(`伦敦金 ~${Math.round(age)}h`);
         }
-        else if (!c.critical && age > data_quality_gate_js_1.OPTIONAL_STALE_YELLOW_DAYS * 24) {
+        else if (!c.critical && age > stale_thresholds_js_1.OPTIONAL_STALE_YELLOW_DAYS * 24) {
             staleFields.push(`${c.field} ~${Math.round(age / 24)}d`);
         }
     }

@@ -4,9 +4,9 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { evaluateProbFanCalibration, type ProbFanCalibrationReport, type QuantileForecastSample } from './prob-calibration.js';
+import { evaluateProbFanCalibration, isLowSnrNeutral, type ProbFanCalibrationReport, type QuantileForecastSample } from './prob-calibration.js';
 
-export const LEDGER_ENGINE_VERSION = '2.9.0';
+export const LEDGER_ENGINE_VERSION = '3.1.0';
 export const FORECAST_SNAPSHOTS_FILENAME = 'forecast-snapshots.jsonl';
 
 export type SealType = 'daily_ai_seal' | 'daily_close_seal' | 'manual_seal' | 'intraday_revision';
@@ -669,12 +669,12 @@ export function computeFourDimMetrics(
   const calibration = evaluateProbFanCalibration(samples, horizonDays);
   const rawCalibration = evaluateProbFanCalibration(rawSamples, horizonDays);
 
-  // 1) vs 「永远看涨」基准（与 evaluateProbFanCalibration 严格同口径：|p50|>=0.2% 且 |actual|>=0.1%，确保模型胜率 - 永远看涨 = 超额胜率分毫不差）
+  // 1) vs 「永远看涨」基准（与 evaluateProbFanCalibration 严格同口径：通过 B3 波动自适应 SNR 门控且 |actual|>=0.1%，确保模型胜率 - 永远看涨 = 超额胜率分毫不差）
   let dirTotal = 0;
   let modelHits = 0;
   let bullHits = 0;
   for (const s of samples) {
-    if (Math.abs(s.p50) < 0.2 || Math.abs(s.actualPct) < 0.1) continue;
+    if (isLowSnrNeutral(s.p50, s.p10, s.p90) || Math.abs(s.actualPct) < 0.1) continue;
     dirTotal++;
     if ((s.p50 > 0 && s.actualPct > 0) || (s.p50 < 0 && s.actualPct < 0)) modelHits++;
     if (s.actualPct > 0) bullHits++;

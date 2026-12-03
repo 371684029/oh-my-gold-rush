@@ -1,0 +1,12 @@
+{
+  "scenario": "high-vol-chop",
+  "description": "高波动震荡拉锯 + 双分分歧（LLM 偏空 vs 量化中性偏多）",
+  "llmStatus": "ok",
+  "timedOutDimensions": 0,
+  "technical": { "score": 42, "direction": "bearish", "summary": "日内振幅放大，均线反复缠绕，方向不明" },
+  "fundamental": { "score": 40, "direction": "bearish", "summary": "高 CPI 与高美债收益并存，市场博弈降息路径" },
+  "sentiment": { "score": 45, "direction": "neutral", "summary": "多空分歧加剧，主力资金观望" },
+  "fund": { "valuation": { "level": "medium" } },
+  "rebuttal": { "bearScore": 62, "rebuttalStrength": "moderate", "adjustedScore": 39, "bearPoints": [], "bullVulnerabilities": [], "tailRisks": [] },
+  "expected": { "minScore": 35, "maxScore": 48, "quantScore": 62, "dualConflict": true }
+}

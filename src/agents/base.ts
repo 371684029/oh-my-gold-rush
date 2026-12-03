@@ -12,8 +12,11 @@ export interface AgentOptions {
   /** null/缺省 = 不传 -m，继承 opencode CLI 默认模型（opencode.jsonc 的 model） */
   model?: ModelConfig | null;
   systemPrompt?: string;
-  /** LLM 调用超时毫秒（默认 300s），单次 prompt() 超过此值抛出 AgentTimeoutError */
+  /** LLM 调用超时毫秒（默认 120s，可通过 GOLDRUSH_AGENT_TIMEOUT_MS 覆盖），超过抛出 AgentTimeoutError */
   timeoutMs?: number;
+  /** V31-A2: 单次瞬态失败/超时退避重试次数（测试环境默认 0，生产默认 1） */
+  maxRetries?: number;
+  retryDelayMs?: number;
 }
 
 /** Agent 超时专用错误，便于调用方区分超时 vs 其他异常 */
@@ -29,23 +32,40 @@ export class BaseAgent {
   protected model: ModelConfig | null;
   protected systemPrompt: string;
   protected timeoutMs: number;
+  protected maxRetries: number;
+  protected retryDelayMs: number;
 
   constructor(options: AgentOptions) {
     this.name = options.name;
     this.model = options.model ?? null;
     this.systemPrompt = options.systemPrompt ?? '';
-    this.timeoutMs = options.timeoutMs ?? 300_000;
+    const envTimeout = Number(process.env.GOLDRUSH_AGENT_TIMEOUT_MS);
+    this.timeoutMs = options.timeoutMs ?? (Number.isFinite(envTimeout) && envTimeout > 0 ? envTimeout : 120_000);
+    this.maxRetries = options.maxRetries ?? (process.env.VITEST ? 0 : 1);
+    this.retryDelayMs = options.retryDelayMs ?? 1500;
   }
 
-  /** 发送 prompt，获取文本回复 */
+  /** 发送 prompt，获取文本回复（V31-A2: 含单次退避重试，避免偶发超时直接退化为 50 分） */
   async prompt(content: string): Promise<string> {
     const backend = getLlmBackend();
-    return backend.prompt(content, {
-      system: this.systemPrompt || undefined,
-      timeoutMs: this.timeoutMs,
-      model: this.model,
-      agentName: this.name,
-    });
+    let lastErr: unknown;
+    for (let attempt = 0; attempt <= this.maxRetries; attempt++) {
+      try {
+        return await backend.prompt(content, {
+          system: this.systemPrompt || undefined,
+          timeoutMs: this.timeoutMs,
+          model: this.model,
+          agentName: this.name,
+        });
+      } catch (err) {
+        lastErr = err;
+        if (attempt < this.maxRetries) {
+          await new Promise(resolve => setTimeout(resolve, this.retryDelayMs * (attempt + 1)));
+          continue;
+        }
+      }
+    }
+    throw lastErr;
   }
 
   /** 发送 prompt，获取结构化 JSON 输出 */

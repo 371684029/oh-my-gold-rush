@@ -34,7 +34,11 @@ const {
   gateFromMeta,
   dualFromMeta,
 } = require('./web/report-meta.cjs');
-const { formatHeroStaleChip, formatHeroRegimeChip } = require('./web/home-hero-extras.cjs');
+const {
+  formatHeroStaleChip,
+  formatHeroRegimeChip,
+  formatHeroPrimaryGuidanceBanner,
+} = require('./web/home-hero-extras.cjs');
 const { renderProbPathPanel } = require('./web/prob-path-panel.cjs');
 const { renderAppTabs } = require('./web/nav-tabs.cjs');
 const { loadDailyForecastDataset, loadMonthlyForecastDataset } = require('./web/forecast-data.cjs');
@@ -74,6 +78,7 @@ const {
 } = require('./web/system-reliability-page.cjs');
 const { handleReliabilityRoutes } = require('./web/routes/reliability-routes.cjs');
 const { handleForecastRoutes } = require('./web/routes/forecast-routes.cjs');
+const { handleDocsRoutes } = require('./web/routes/docs-routes.cjs');
 
 function getLiveSystemReliability(noCache = false) {
   return buildLiveSystemReliabilityReport({
@@ -1409,6 +1414,7 @@ function renderIndex(fileInfos) {
         ? `<div class="hero-sample-warn">⚠️ 校准样本不足${latest.calibration.sample != null ? `（${latest.calibration.sample}）` : ''}</div>` : ''}
       <div class="hero-dims">${latest.dims.map(d => `<span class="dim-tag">${d.name.slice(0, 2)} ${d.score}</span>`).join('')}</div>
       ${latestPlainDigest ? `<div class="hero-plain-line"><strong>白话速览：</strong>${esc(latestPlainDigest.oneLineSummary)}</div>` : ''}
+      ${formatHeroPrimaryGuidanceBanner(predictionStats)}
     </div>
     <div class="hero-arrow">→</div>
   </a>` : '';
@@ -2022,57 +2028,13 @@ const server = http.createServer((req, res) => {
     appendSealedSnapshot,
     syncMarketData,
     docsIndexCache,
+    filePath,
+    renderIndex,
+    renderArticle,
   };
   if (handleReliabilityRoutes(routeCtx)) return;
   if (handleForecastRoutes(routeCtx)) return;
-
-  // 目录请求 → 文件列表（v2.6: 命中 mtime 指纹内存缓存，免同步扫盘）
-  if (url.pathname === '/' || url.pathname === '/index.html') {
-    try {
-      const fileInfos = docsIndexCache.getAll();
-      const html = renderIndex(fileInfos);
-      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-      res.end(html);
-    } catch {
-      res.writeHead(500);
-      res.end('Server error');
-    }
-    return;
-  }
-
-  // .md 文件 → 渲染为文章页
-  const ext = path.extname(filePath).toLowerCase();
-  if (ext === '.md') {
-    fs.readFile(filePath, 'utf-8', (err, data) => {
-      if (err) {
-        res.writeHead(404);
-        return res.end('Not Found');
-      }
-      const filename = path.basename(filePath);
-      const html = renderArticle(filename, data);
-      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-      res.end(html);
-    });
-    return;
-  }
-
-  // 其他静态文件
-  const mime = {
-    '.html': 'text/html; charset=utf-8',
-    '.css': 'text/css',
-    '.js': 'application/javascript',
-    '.png': 'image/png',
-    '.jpg': 'image/jpeg',
-    '.svg': 'image/svg+xml',
-  };
-  fs.readFile(filePath, (err, data) => {
-    if (err) {
-      res.writeHead(404);
-      return res.end('Not Found');
-    }
-    res.writeHead(200, { 'Content-Type': mime[ext] || 'application/octet-stream' });
-    res.end(data);
-  });
+  handleDocsRoutes(routeCtx);
 });
 
 function ensureDailyCloseSeal() {

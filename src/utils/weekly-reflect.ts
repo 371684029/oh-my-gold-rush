@@ -6,6 +6,11 @@
 // 3. 读取上一份反思，标出反复出现的主题（驱动归纳更准）
 
 import type { PredictionRecentRow, PredictionTrackStats } from './prediction-track.js';
+import {
+  BULLISH_MIN_SCORE,
+  BEARISH_MAX_SCORE,
+  wilsonInterval,
+} from './decision-thresholds.js';
 
 export type MissReasonCode =
   | 'false_bull'
@@ -314,7 +319,7 @@ function buildWatchList(
   if (cases.some(c => c.reasons.includes('overconfident'))) {
     watch.push('出现 ≥75 或 ≤25 分时：强制对照可信度区间半宽，操作按区间下沿思考。');
   }
-  watch.push('周末只更新阅读清单，不自动改 DEFAULT_WEIGHTS；权重变更需人工确认 + calibrate --ic。');
+  watch.push('周末只更新阅读清单，不自动改量化因子权重；权重变更需人工确认并结合因子 IC 检验。');
   return watch.slice(0, 5);
 }
 
@@ -343,7 +348,7 @@ function findRecurring(
   return recurring.slice(0, 5);
 }
 
-/** 注入 analysis prompt 的短上下文 */
+/** 注入 analysis prompt 的短上下文（v3.1 C1：补充低分档误杀反弹提醒） */
 export function formatReflectPromptContext(reflect: WeeklyReflect | null | undefined): string {
   if (!reflect || !reflect.lessons?.length) {
     return '无上周预测错因反思（可先运行 goldrush reflect --md）。';
@@ -360,6 +365,15 @@ export function formatReflectPromptContext(reflect: WeeklyReflect | null | undef
   }
   if (reflect.recurringThemes.length) {
     lines.push(`- 反复主题：${reflect.recurringThemes.join('、')}`);
+  }
+  // v3.1 C1: 若近期 0–35 极端低分档连续出现“预测跌但 5 日反弹（false_bear）”，明确注入 Prompt 纠偏提醒
+  const extremeLowMisses = (reflect.cases ?? []).filter(
+    c => c.llmScore <= 35 && c.reasons.includes('false_bear'),
+  );
+  if (extremeLowMisses.length >= 2) {
+    lines.push(
+      `- ⚠️ [极低分档防踏空记忆] 近期 ${extremeLowMisses.length} 次评分 ≤35 却在 5 日后反弹（例如 ${extremeLowMisses.slice(0, 2).map(c => `${c.date} 给${c.llmScore}分→5日+${c.actual5dPct}%`).join('、')}）：请将 1～3 个月宏观利率逆风留在中期评估，避免在 5 日超卖位置叠加反驳打出极端低分。`,
+    );
   }
   lines.push('- 冲突日仍不抬单侧权重；以门禁与仓位%为准。');
   return lines.join('\n');
@@ -397,6 +411,16 @@ export function formatWeeklyReflectConsole(r: WeeklyReflect, indent = '  '): str
 }
 
 export function formatWeeklyReflectMarkdown(r: WeeklyReflect): string {
+  const scored = r.totals.hits + r.totals.misses;
+  let hitRateCell = 'N/A';
+  if (r.totals.hitRate != null && scored > 0) {
+    const ci = wilsonInterval(r.totals.hits, scored);
+    const lowPct = Math.round(ci[0] * 1000) / 10;
+    const highPct = Math.round(ci[1] * 1000) / 10;
+    const ciTxt = `（95% 区间 ${lowPct}%–${highPct}%${scored < 10 ? ' · 样本 <10 不具统计意义' : ''}）`;
+    hitRateCell = `**${r.totals.hitRate}%**（${r.totals.hits}/${scored}）${ciTxt}`;
+  }
+
   const lines = [
     '# 🪞 GoldRush 预测错因反思',
     '',
@@ -417,7 +441,7 @@ export function formatWeeklyReflectMarkdown(r: WeeklyReflect): string {
     `| 方向打脸 | ${r.totals.misses} |`,
     `| 持平/中性不计 | ${r.totals.flats} |`,
     `| 待回填 | ${r.totals.pending} |`,
-    `| 命中率 | ${r.totals.hitRate != null ? `**${r.totals.hitRate}%**` : 'N/A'} |`,
+    `| 命中率 | ${hitRateCell} |`,
     '',
     '## 错因分桶',
     '',
@@ -464,7 +488,7 @@ export function formatWeeklyReflectMarkdown(r: WeeklyReflect): string {
         : c.alignPct >= 0 ? `顺+${c.alignPct}%` : `逆${Math.abs(c.alignPct)}%`;
       const rs = c.reasons.map(x => MISS_REASON_LABELS[x].split('（')[0]).join('、') || '—';
       lines.push(
-        `| ${c.date} | ${c.llmScore} | ${q} | ${c.pred} | ${c.actual5dPct > 0 ? '+' : ''}${c.actual5dPct}% | ${align} | ${rs} |`,
+        `| ${c.date} | ${c.llmScore} | ${q} | ${predLabel(c.pred)} | ${c.actual5dPct > 0 ? '+' : ''}${c.actual5dPct}% | ${align} | ${rs} |`,
       );
     }
     lines.push('');
@@ -472,7 +496,7 @@ export function formatWeeklyReflectMarkdown(r: WeeklyReflect): string {
 
   lines.push('## 使用说明');
   lines.push('');
-  lines.push('- 标签：分数 >55 预测涨、<45 预测跌；5 个交易日金价涨跌对账。');
+  lines.push(`- 标签：分数 ≥${BULLISH_MIN_SCORE} 预测涨、≤${BEARISH_MAX_SCORE} 预测跌（与 \`decision-thresholds.ts\` 统一口径）；5 个交易日金价涨跌对账。`);
   lines.push('- 本反思**只改善阅读与 prompt 上下文**，不自动改量化权重。');
   lines.push('- 定时：`goldrush reflect --md`（建议周六/日 cron）；下次 `analysis` 会注入「上周反思」要点。');
   lines.push('- 非投资建议，非业绩承诺。');

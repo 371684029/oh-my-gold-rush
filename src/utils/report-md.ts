@@ -21,7 +21,7 @@ import type { ScoreBreakdown } from './score-breakdown.js';
 import type { DataQualityGate } from './data-quality-gate.js';
 import { formatDataQualityGateMarkdown } from './data-quality-gate.js';
 import type { DualScoreVerdict } from './dual-score.js';
-import { formatDualScoreMarkdown } from './dual-score.js';
+import { formatDualScoreMarkdown, buildDualPrimaryGuidance } from './dual-score.js';
 import { formatQuantScoreMarkdown } from '../indicators/quant-score.js';
 import type { PositionRecommendation } from './position-recommend.js';
 import { formatPositionMarkdown } from './position-recommend.js';
@@ -58,6 +58,8 @@ export interface ReportMarkdownExtras {
   readingChecklist?: ReadingChecklist;
   probPath?: ProbPathMeta | null;
   probPathSvgs?: { svg5?: string; svg20?: string };
+  llmStatus?: 'ok' | 'partial_timeout' | 'quant_fallback';
+  timedOutDimensions?: number;
 }
 
 function dirText(d: string | undefined): string {
@@ -69,8 +71,40 @@ function dirText(d: string | undefined): string {
   }
 }
 
+function valuationLevelZh(level: string | undefined): string {
+  switch (level) {
+    case 'low': return '偏低（适合加码）';
+    case 'medium': return '中等（常规节奏）';
+    case 'high': return '偏高（谨慎追高）';
+    default: return level ?? 'N/A';
+  }
+}
+
+function rebuttalStrengthZh(s: string | undefined): string {
+  switch (s) {
+    case 'strong': return '强反驳';
+    case 'moderate': return '中等反驳';
+    case 'weak': return '弱反驳';
+    default: return s ?? 'N/A';
+  }
+}
+
+function fmtBeijingTime(iso: string | null | undefined): string {
+  if (!iso) return 'N/A';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return String(iso);
+  const bj = new Date(d.getTime() + 8 * 3600_000);
+  const yyyy = bj.getUTCFullYear();
+  const mm = String(bj.getUTCMonth() + 1).padStart(2, '0');
+  const dd = String(bj.getUTCDate()).padStart(2, '0');
+  const hh = String(bj.getUTCHours()).padStart(2, '0');
+  const mi = String(bj.getUTCMinutes()).padStart(2, '0');
+  return `${yyyy}-${mm}-${dd} ${hh}:${mi} (北京时间)`;
+}
+
 function pct(v: number | null | undefined): string {
-  return v == null ? 'N/A' : `${v}%`;
+  if (v == null || !Number.isFinite(v)) return 'N/A';
+  return `${Math.round(v * 10) / 10}%`;
 }
 
 function na<T>(v: T | null | undefined): string {
@@ -93,7 +127,69 @@ export function formatReportMarkdown(
 
   lines.push('# 🥇 GoldRush 黄金投资日报');
   lines.push('');
-  lines.push(`> 生成时间：${na(report.timestamp)}　|　视角：${horizonText(horizon)}　|　数据置信度：${na(report.dataQuality?.overallConfidence)}%`);
+  const statusTag =
+    extras?.llmStatus === 'quant_fallback'
+      ? `　|　⚡ 零-LLM 量化兜底（超时 ${extras.timedOutDimensions ?? 2}/4 维）`
+      : extras?.llmStatus === 'partial_timeout'
+        ? `　|　⚠️ 部分维度超时（${extras.timedOutDimensions ?? 1}/4 维）`
+        : '';
+  lines.push(`> 生成时间：${fmtBeijingTime(report.timestamp)}　|　视角：${horizonText(horizon)}　|　数据置信度：${na(report.dataQuality?.overallConfidence)}%${statusTag}`);
+  lines.push('');
+
+  // v3.1 X3: 30 秒极简决策卡（首屏先给仓位/双分/中期/可信度/一句话动作）
+  const dq0 = extras?.dataQualityGate;
+  const dual0 = extras?.dualVerdict;
+  const pos0 = extras?.positionRec;
+  const rel0 = extras?.reliabilityCard;
+  const mid0 = extras?.midTermOutlook ?? report.midTermOutlook;
+  const quickAdvice = resolveOperationalAdvice({
+    llmScore: overall?.score,
+    direction: overall?.direction,
+    dataActionable: dq0?.actionable,
+    dualActionOverride: dual0?.actionOverride ?? null,
+    dualPolicy: dual0?.actionPolicy ?? null,
+    position: pos0
+      ? {
+          headline: pos0.headline,
+          action: pos0.action,
+          emoji: pos0.emoji,
+          label: pos0.label,
+          tilt: pos0.tilt,
+          targetPct: pos0.targetPct,
+        }
+      : null,
+  });
+  const spotPriceVal = report.marketData?.london?.price?.value;
+  const spotLabel = spotPriceVal != null && Number.isFinite(spotPriceVal) ? `$${spotPriceVal.toFixed(1)}/oz` : 'N/A';
+  lines.push('## ⚡ 30 秒极简决策卡');
+  lines.push('');
+  lines.push('| 伦敦金现货 | 短期 LLM | 短期量化 | 中期 20D | 建议仓位 | 操作可信度 |');
+  lines.push('|------------|----------|----------|----------|----------|------------|');
+  lines.push(
+    `| ${spotLabel} | **${na(overall?.score)}**（${dirText(overall?.direction)}） | **${overall?.quantScore ?? '缺数'}** | ${mid0 ? `**${mid0.score}**（${dirText(mid0.direction)}）` : '—'} | ${pos0 ? `**${pos0.targetPct}%**` : '—'} | ${rel0 ? `**${rel0.score}/100**` : '—'} |`,
+  );
+  lines.push('');
+  if (quickAdvice) {
+    lines.push(`- **一句话结论**：${quickAdvice.emoji} ${quickAdvice.headline} — ${quickAdvice.action}`);
+  }
+  if (extras?.llmStatus === 'quant_fallback' || (extras?.timedOutDimensions ?? 0) >= 2) {
+    lines.push(`- ⚠️ **降级提示**：本期 LLM 出现 ${extras?.timedOutDimensions ?? 2}/4 维超时，已触发零-LLM 量化兜底与仓位硬上限（≤40% 且不加仓）。`);
+  }
+  const track0 = extras?.predictionTrack;
+  const primaryGuidance = track0
+    ? buildDualPrimaryGuidance({
+        llmHitRate: track0.llm.hitRate,
+        llmTotal: track0.llm.total,
+        llmTrailingMisses: track0.recent?.slice(0, 4).filter(r => r.status === 'miss').length ?? 0,
+        quantHitRate: track0.quant.hitRate,
+        quantTotal: track0.quant.total,
+        midTermHitRate: track0.midTerm?.hitRate ?? null,
+        midTermTotal: track0.midTerm?.total ?? null,
+      })
+    : null;
+  if (primaryGuidance) {
+    lines.push(`- 🧭 **实盘主参考提示**：${primaryGuidance}`);
+  }
   lines.push('');
 
   // 最前：必看清单 → 可信度 → 较昨日 → …
@@ -298,7 +394,7 @@ export function formatReportMarkdown(
   lines.push(`| 技术面 | ${na(technical?.score)}/100 | ${dirText(technical?.direction)} | ${na(technical?.summary)} |`);
   lines.push(`| 基本面 | ${na(fundamental?.score)}/100 | ${dirText(fundamental?.direction)} | ${na(fundamental?.summary)} |`);
   lines.push(`| 情绪面 | ${na(sentiment?.score)}/100 | ${dirText(sentiment?.direction)} | ${na(sentiment?.summary)} |`);
-  lines.push(`| 基金面 | - | - | 估值水位：${na(fund?.valuation?.level)} |`);
+  lines.push(`| 基金面 | - | - | 估值水位：${valuationLevelZh(fund?.valuation?.level)} |`);
   lines.push('');
 
   // 八维全景评分（v2.4 三基 + 五专正交体系）
@@ -332,7 +428,7 @@ export function formatReportMarkdown(
   if (rebuttal) {
     lines.push('## 🔴 强制反驳');
     lines.push('');
-    lines.push(`- 反驳强度：**${na(rebuttal.rebuttalStrength)}**　|　看空力度：${na(rebuttal.bearScore)}/100`);
+    lines.push(`- 反驳强度：**${rebuttalStrengthZh(rebuttal.rebuttalStrength)}**　|　看空力度：${na(rebuttal.bearScore)}/100`);
     for (const p of (rebuttal.bearPoints ?? []).slice(0, 5)) {
       lines.push(`  - 看空论据：${na(p.point)}（${pct(p.probability)} 概率）`);
     }

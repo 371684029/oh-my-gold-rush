@@ -72,7 +72,7 @@ function calcWindowCoverage(samples: DriftForecastSample[], windowSize: number):
   return { cov: round1((hits / slice.length) * 100), count: slice.length };
 }
 
-/** 计算末尾连续方向误判次数（剔除预测或实际落入持平死区的样本） */
+/** 计算末尾连续方向误判次数（剔除低信噪比中性预测与实盘持平死区） */
 function calcTrailingConsecMissForecast(samples: DriftForecastSample[]): number {
   const valid = (samples || []).filter(
     s => Number.isFinite(s.actualPct) && Number.isFinite(s.p50),
@@ -80,8 +80,10 @@ function calcTrailingConsecMissForecast(samples: DriftForecastSample[]): number 
   let streak = 0;
   for (let i = valid.length - 1; i >= 0; i--) {
     const s = valid[i]!;
-    // 持平死区跳过，避免把 ±0.1% 的微小噪音算成误判
-    if (Math.abs(s.actualPct) < 0.35 || Math.abs(s.p50) < 0.20) continue;
+    const bandWidth = (Number.isFinite(s.p10) && Number.isFinite(s.p90)) ? Math.max(0, s.p90 - s.p10) : 0;
+    const snrDeadzone = Math.max(0.20, 0.12 * bandWidth);
+    // 持平死区或低 SNR 震荡预测跳过，避免把 50/50 噪音算成单边误判
+    if (Math.abs(s.actualPct) < 0.35 || Math.abs(s.p50) < snrDeadzone) continue;
     const hit = (s.p50 > 0 && s.actualPct > 0) || (s.p50 < 0 && s.actualPct < 0);
     if (hit) break;
     streak++;

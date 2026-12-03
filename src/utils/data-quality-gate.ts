@@ -2,6 +2,11 @@
 
 import type { MarketData } from '../types/market.js';
 import { pickStaleFieldLabels } from './stale-fields.js';
+import {
+  GOLD_STALE_YELLOW_HOURS,
+  GOLD_STALE_RED_HOURS,
+  OPTIONAL_STALE_YELLOW_DAYS,
+} from './stale-thresholds.js';
 import type { ValidationResult } from '../types/market.js';
 import { isMissingPrice, isValidMarketNumber } from '../schemas/market.js';
 
@@ -41,12 +46,12 @@ const GREEN_CONF = 70;
 const ANCHOR_HARD_PCT = 3;
 const ANCHOR_GREEN_PCT = 1;
 
-// —— 数据新鲜度 SLA（ROADMAP-FINENG 包 D）——
-// 伦敦金是主结论依赖：>48h 提示（覆盖正常周末），>96h 说明连续多日采集失败/来源停更 → 硬拦。
-// 可选宏观/次要字段：>7 天才提示（FRED/Yahoo 常超时，量化侧另有 macroAgeDays>10 剔除）。
-export const GOLD_STALE_YELLOW_HOURS = 48;
-export const GOLD_STALE_RED_HOURS = 96;
-export const OPTIONAL_STALE_YELLOW_DAYS = 7;
+// —— 数据新鲜度 SLA 常量由 stale-thresholds.ts 统一定义并在此透传 ——
+export {
+  GOLD_STALE_YELLOW_HOURS,
+  GOLD_STALE_RED_HOURS,
+  OPTIONAL_STALE_YELLOW_DAYS,
+};
 
 function anchorDeviation(spot: number, anchor: number): number {
   return Math.abs((spot - anchor) / anchor) * 100;

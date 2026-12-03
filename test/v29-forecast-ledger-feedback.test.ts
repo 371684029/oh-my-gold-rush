@@ -338,10 +338,10 @@ describe('GoldRush v2.9 — 4D Scorecard & Sealed Ledger Evaluation', () => {
       { date: '2026-01-06', p10: -2, p25: -1, p50: 1.0, p75: 2.0, p90: 3.0, actualPct: 0.9 },
       { date: '2026-01-07', p10: -2, p25: -1, p50: -1.2, p75: 0.2, p90: 1.5, actualPct: -1.0 },
     ];
-    // Calibrated samples closer to actualPct on 6 out of 7 days (includes an edge sample at p50=0.22% to lock 0.2% alignment)
+    // Calibrated samples closer to actualPct on 6 out of 7 days (includes an edge sample at p50=0.65% just above v3.1 SNR 0.12*5%=0.60%)
     const calSamples: QuantileForecastSample[] = rawSamples.map((r, i) => ({
       ...r,
-      p50: i === 1 ? -0.8 : i === 5 ? 0.22 : Number((r.actualPct * 0.85).toFixed(2)),
+      p50: i === 1 ? -0.8 : i === 5 ? 0.65 : Number((r.actualPct * 0.85).toFixed(2)),
     }));
 
     const metrics = computeFourDimMetrics(calSamples, rawSamples, 5);

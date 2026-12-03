@@ -193,17 +193,17 @@ function printFlowReport(signal: any, options: FlowOptions): void {
     console.log(`  ${scoreBar(overallScore)}`);
     console.log(chalk.gray(`\n  ${summary}`));
 
-    // 评分明细表
+    // 评分明细表（40% + 30% + 15% = 85% 有效权重，按覆盖度重归一到 100%）
     const table = new Table({
-      head: ['维度', '权重', '评分', '方向'],
-      colWidths: [12, 8, 8, 10],
+      head: ['维度', '基准权重', '归一占比', '评分', '方向'],
+      colWidths: [12, 10, 10, 8, 10],
       style: { head: ['cyan'] },
     });
     table.push(
-      ['CFTC', '40%', `${cftc.score}`, directionMark(cftc.direction)],
-      ['ETF', '30%', `${etfFlow.score}`, directionMark(etfFlow.direction)],
-      ['央行', '15%', `${centralBank.score}`, directionMark(centralBank.direction)],
-      ['综合', '100%', `${overallScore}`, directionMark(overallDirection)],
+      ['CFTC', '40%', '47%', `${cftc.score}`, directionMark(cftc.direction)],
+      ['ETF', '30%', '35%', `${etfFlow.score}`, directionMark(etfFlow.direction)],
+      ['央行', '15%', '18%', `${centralBank.score}`, directionMark(centralBank.direction)],
+      ['综合', '85%→归一', '100%', `${overallScore}`, directionMark(overallDirection)],
     );
     console.log(`\n${table.toString()}`);
   }
@@ -211,41 +211,48 @@ function printFlowReport(signal: any, options: FlowOptions): void {
   console.log(separator('═', 55));
 }
 
+function dirZhFlow(d: string): string {
+  if (d === 'bullish') return '📈 偏多';
+  if (d === 'bearish') return '📉 偏空';
+  return '➡️ 中性';
+}
+
 /** 生成并保存 Markdown 日报 */
-function writeMarkdown(signal: any, options: FlowOptions): void {
+function writeMarkdown(signal: any, _options: FlowOptions): void {
   const { cftc, etfFlow, centralBank, overallScore, overallDirection, divergences, summary } = signal;
   const date = todayDate();
   const now = formatNow();
+  const obsLine = cftc.reportDate
+    ? `最新观测：CFTC ${cftc.reportDate}`
+    : `统计日期：${date}`;
 
   const md = [
     `# 🏦 GoldRush 主力动向监测`,
     ``,
-    `> ${now} | 纯本地计算 · 不依赖 LLM`,
+    `> ${now} | ${obsLine} | 纯本地计算 · 不依赖 LLM`,
     ``,
     `## 📊 综合评分`,
     ``,
-    `**${overallScore}/100** — ${
-      overallDirection === 'bullish' ? '📈 偏多' : overallDirection === 'bearish' ? '📉 偏空' : '➡️ 中性'
-    }`,
+    `**${overallScore}/100** — ${dirZhFlow(overallDirection)}`,
     ``,
-    `| 维度 | 权重 | 评分 | 方向 |`,
-    `|------|------|------|------|`,
-    `| CFTC 投机持仓 | 40% | ${cftc.score} | ${cftc.direction} |`,
-    `| GLD ETF 资金流 | 30% | ${etfFlow.score} | ${etfFlow.direction} |`,
-    `| 央行购金 | 15% | ${centralBank.score} | ${centralBank.direction} |`,
-    `| **综合** | **100%** | **${overallScore}** | **${overallDirection}** |`,
+    `| 维度 | 基准权重 | 有效占比（归一） | 评分 | 方向 |`,
+    `|------|----------|------------------|------|------|`,
+    `| CFTC 投机持仓 | 40% | 47% | ${cftc.score} | ${dirZhFlow(cftc.direction)} |`,
+    `| GLD ETF 资金流 | 30% | 35% | ${etfFlow.score} | ${dirZhFlow(etfFlow.direction)} |`,
+    `| 央行购金 | 15% | 18% | ${centralBank.score} | ${dirZhFlow(centralBank.direction)} |`,
+    `| **综合** | **85%（缺成交量维时重归一）** | **100%** | **${overallScore}** | **${dirZhFlow(overallDirection)}** |`,
     ``,
     `> ${summary}`,
     ``,
     `## 📊 CFTC 持仓`,
     ``,
-    `- 评分: ${cftc.score}/100 (${cftc.direction})`,
+    `- 评分: ${cftc.score}/100（${dirZhFlow(cftc.direction)}）`,
     `- ${cftc.summary}`,
     cftc.extreme ? `- ⚠️ ${cftc.extremeLabel}` : '',
     ``,
     `## 📈 GLD ETF 资金流`,
     ``,
-    `- 评分: ${etfFlow.score}/100 (${etfFlow.direction})`,
+    `- 评分: ${etfFlow.score}/100（${dirZhFlow(etfFlow.direction)}）`,
     `- ${etfFlow.summary}`,
     `- 5日变化: ${etfFlow.change5d > 0 ? '+' : ''}${etfFlow.change5d.toFixed(2)} 吨`,
     `- 20日变化: ${etfFlow.change20d > 0 ? '+' : ''}${etfFlow.change20d.toFixed(2)} 吨`,
@@ -253,7 +260,7 @@ function writeMarkdown(signal: any, options: FlowOptions): void {
     ``,
     `## 🏛️ 央行购金`,
     ``,
-    `- 评分: ${centralBank.score}/100 (${centralBank.direction})`,
+    `- 评分: ${centralBank.score}/100（${dirZhFlow(centralBank.direction)}）`,
     `- ${centralBank.summary}`,
     ``,
   ];

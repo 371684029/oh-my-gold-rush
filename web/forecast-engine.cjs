@@ -9,6 +9,7 @@ const { buildLongTermForecastBundle } = require('./forecast-longterm.cjs');
 const {
   computePathMaxDrawdown,
   causalMeanLogReturn,
+  computeRegimeShrunkDrift,
   buildDemeanedLogFhsPath,
   mixSampleWeights,
   weightedQuantilesBatch,
@@ -609,9 +610,13 @@ function buildRawSingleHorizonForecast(records, closes, cnyCloses, features, asO
   });
   const distWeights = regimeKernel.weights;
 
-  // 1) 收集历史路径 + 去均值单步对数 FHS（F02）+ 严格几何峰谷最大回撤（F01）+ 人民币联合汇率路径（F12）
-  const muUsd = causalMeanLogReturn(closes, asOfIdx);
-  const muCny = causalMeanLogReturn(cnyCloses, asOfIdx);
+  // 1) 收集历史路径 + 去均值单步对数 FHS（F02）+ B1 体制收缩漂移（去 5 年牛市正漂移惯性）+ 严格几何峰谷最大回撤（F01）+ 人民币联合汇率路径（F12）
+  const usdDrift = computeRegimeShrunkDrift(closes, asOfIdx, horizon, { tipsDelta60dBp });
+  const cnyDrift = computeRegimeShrunkDrift(cnyCloses, asOfIdx, horizon, { tipsDelta60dBp });
+  const muUsd = usdDrift.muHist;
+  const muUsdTarget = usdDrift.muTarget;
+  const muCny = cnyDrift.muHist;
+  const muCnyTarget = cnyDrift.muTarget;
   const cnySigma0 = realizedDailyVolPctAt(cnyCloses, asOfIdx, 20);
   const sampleEntries = [];
   if (!useBlockBootstrap) {
@@ -622,8 +627,8 @@ function buildRawSingleHorizonForecast(records, closes, cnyCloses, features, asO
       const cnySigmaD = realizedDailyVolPctAt(cnyCloses, d, 20);
       const cnyVolScale = clamp(cnySigma0 / cnySigmaD, 0.45, 2.2);
 
-      const scaledPath = buildDemeanedLogFhsPath(closes, d, horizon, volScale, muUsd);
-      const cnyScaledPath = buildDemeanedLogFhsPath(cnyCloses, d, horizon, cnyVolScale, muCny);
+      const scaledPath = buildDemeanedLogFhsPath(closes, d, horizon, volScale, muUsd, muUsdTarget);
+      const cnyScaledPath = buildDemeanedLogFhsPath(cnyCloses, d, horizon, cnyVolScale, muCny, muCnyTarget);
 
       const ddInfo = computePathMaxDrawdown(scaledPath);
       const cnyDdInfo = computePathMaxDrawdown(cnyScaledPath);
@@ -672,11 +677,11 @@ function buildRawSingleHorizonForecast(records, closes, cnyCloses, features, asO
     for (let i = 1; i <= asOfIdx; i++) {
       const rLog = (closes[i] > 0 && closes[i - 1] > 0) ? Math.log(closes[i] / closes[i - 1]) : 0;
       const volScale = clamp(sigma0 / features[i - 1].volPct, 0.45, 2.2);
-      dayLogRets.push(clamp(muUsd + volScale * (rLog - muUsd), -0.35, 0.35));
+      dayLogRets.push(clamp(muUsdTarget + volScale * (rLog - muUsd), -0.35, 0.35));
 
       const cLog = (cnyCloses[i] > 0 && cnyCloses[i - 1] > 0) ? Math.log(cnyCloses[i] / cnyCloses[i - 1]) : 0;
       const cScale = clamp(cnySigma0 / realizedDailyVolPctAt(cnyCloses, i - 1, 20), 0.45, 2.2);
-      cnyDayLogRets.push(clamp(muCny + cScale * (cLog - muCny), -0.35, 0.35));
+      cnyDayLogRets.push(clamp(muCnyTarget + cScale * (cLog - muCny), -0.35, 0.35));
     }
     const blockLen = 5;
     const nBlocks = Math.max(1, dayLogRets.length - blockLen + 1);
@@ -1174,8 +1179,9 @@ function computeRawEndpointQuantiles(records, closes, features, asOfIdx, horizon
   }
   const invWSum = 1 / (wSum || 1);
 
-  const muUsd = causalMeanLogReturn(closes, asOfIdx);
-  const hMu = horizon * muUsd;
+  const usdDrift = computeRegimeShrunkDrift(closes, asOfIdx, horizon, { tipsDelta60dBp });
+  const hMuHist = horizon * usdDrift.muHist;
+  const hMuTarget = horizon * usdDrift.muTarget;
   const sampleCount = maxSampleIdx - 5 + 1;
   const endVals = new Array(sampleCount);
   const rawWeights = new Array(sampleCount);
@@ -1189,7 +1195,7 @@ function computeRawEndpointQuantiles(records, closes, features, asOfIdx, horizon
     const totalLogRet = (closes[d] > 0 && closes[d + horizon] > 0)
       ? Math.log(closes[d + horizon] / closes[d])
       : 0;
-    const scaledLog = clamp(hMu + volScale * (totalLogRet - hMu), -0.85, 0.85);
+    const scaledLog = clamp(hMuTarget + volScale * (totalLogRet - hMuHist), -0.85, 0.85);
     endVals[i] = (Math.exp(scaledLog) - 1) * 100;
 
     let sqSum = 0;
@@ -1315,9 +1321,15 @@ function buildSingleHorizonForecast(records, closes, cnyCloses, features, asOfId
     });
   }
 
+  // V31-D2: 严格因果计算近 10 日 vs 60 日波动扩张比，触发下跌左尾棘轮保护
+  const vol10d = realizedDailyVolPctAt(closes, asOfIdx, 10);
+  const vol60d = realizedDailyVolPctAt(closes, asOfIdx, 60);
+  const recentVolRatio = vol60d > 0.05 ? round(vol10d / vol60d, 2) : null;
+
   const autoCalibration = estimateForecastAutoCalibration(pastObservations, horizon, {
     currentRegimeTag: raw.regimeKernel?.regime ?? null,
     currentRegimeLabel: raw.regimeKernel?.label ?? null,
+    recentVolRatio,
   });
   const attachPointDates = (pts) => (pts || []).map(p => {
     const futIdx = asOfIdx + p.h;

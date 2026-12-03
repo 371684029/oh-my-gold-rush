@@ -57,9 +57,15 @@ export interface ForecastAutoCalibrationResult {
   upperBandScale?: number;
   /** 技能门控：当条件模型近期跑输基准时向基准收缩的比例（0..0.40） */
   baselineBlendAlpha: number;
-  /** 状态分类：normal / widened / tightened / bias_corrected / insufficient */
-  mode: 'normal' | 'widened' | 'tightened' | 'bias_corrected' | 'insufficient';
-  /** V28-01：是否启用了分宏观体制专属纠偏（同体制样本 >= 12 时 70% 同体制 + 30% 全局） */
+  /** 状态分类：normal / widened / tightened / bias_corrected / safe_fallback / insufficient */
+  mode: 'normal' | 'widened' | 'tightened' | 'bias_corrected' | 'safe_fallback' | 'insufficient';
+  /** V31-D1：药效熔断自动回滚保护是否激活 */
+  safeFallback?: boolean;
+  /** V31-D2：实际生效的同体制混合权重（随样本量渐进） */
+  effectiveRegimeWeight?: number;
+  /** V31-D2：波动扩张左尾棘轮是否生效 */
+  downsideRatchetActive?: boolean;
+  /** V28-01：是否启用了分宏观体制专属纠偏（同体制样本 >= 12 时渐进混合） */
   regimeAware?: boolean;
   regimeTag?: string | null;
   regimeLabel?: string | null;
@@ -160,9 +166,23 @@ function computeSubsetConformalStats(
     wBiasSum += w * (o.actualPct - o.p50);
   }
   const ewmaBias = wBiasSum / wSum;
+  // B2 (v3.1): 方向一致率门控 — 仅在近窗残差存在持续单边偏差（同向占比 >= 72%）时才允许中心追偏，
+  // 杜绝震荡反转市里 EWMA 滞后追偏把 5D/20D 方向越纠越反
+  const recentForSign = subset.slice(-15);
+  let posErr = 0;
+  let negErr = 0;
+  for (const o of recentForSign) {
+    const err = o.actualPct - o.p50;
+    if (err > 0.15) posErr++;
+    else if (err < -0.15) negErr++;
+  }
+  const signTotal = posErr + negErr;
+  const dominantSignRatio = signTotal > 0 ? Math.max(posErr, negErr) / signTotal : 0;
+  const biasSignConsistent = signTotal >= 6 && dominantSignRatio >= 0.72;
+
   const biasShrink = n / (n + 14);
-  const effectiveBiasRaw = maxBiasCap > 0 && Math.abs(ewmaBias) > deadzone
-    ? Math.sign(ewmaBias) * (Math.abs(ewmaBias) - deadzone * 0.5) * 0.55 * biasShrink
+  const effectiveBiasRaw = maxBiasCap > 0 && biasSignConsistent && Math.abs(ewmaBias) > deadzone
+    ? Math.sign(ewmaBias) * (Math.abs(ewmaBias) - deadzone * 0.5) * 0.45 * biasShrink
     : 0;
   const biasShiftRaw = maxBiasCap > 0 ? clamp(effectiveBiasRaw, -maxBiasCap, maxBiasCap) : 0;
 
@@ -235,6 +255,10 @@ export function estimateForecastAutoCalibration(
     currentRegimeLabel?: string | null;
     regimeMinSamples?: number;
     regimeBlendWeight?: number;
+    /** V31-D2：近 10 日与近 60 日实现波动率之比（>1.25 时触发下跌左尾棘轮保护） */
+    recentVolRatio?: number | null;
+    /** V31-D1：由调用方传入的历史连续降级状态（可选；同时内置严格因果自检） */
+    forceSafeFallback?: boolean;
   } = {},
 ): ForecastAutoCalibrationResult {
   const minSamples = options.minSamples ?? 8;
@@ -243,7 +267,6 @@ export function estimateForecastAutoCalibration(
   const currentRegimeTag = options.currentRegimeTag ?? null;
   const currentRegimeLabel = options.currentRegimeLabel ?? null;
   const regimeMinSamples = options.regimeMinSamples ?? 12;
-  const regimeBlendWeight = clamp(options.regimeBlendWeight ?? 0.70, 0.5, 0.85);
 
   const valid = (observations || []).filter(
     o => Number.isFinite(o.actualPct) && Number.isFinite(o.p10) && Number.isFinite(o.p50) && Number.isFinite(o.p90),
@@ -270,6 +293,7 @@ export function estimateForecastAutoCalibration(
       upperBandScale: 1,
       baselineBlendAlpha: 0,
       mode: 'insufficient',
+      safeFallback: false,
       regimeAware: false,
       regimeTag: currentRegimeTag,
       regimeLabel: currentRegimeLabel,
@@ -280,9 +304,10 @@ export function estimateForecastAutoCalibration(
   }
 
   // 1) 全局统计（作为基线 + 层次化回退底座）
-  //    60 日视野禁用滞后均值追偏（已兑现观测起点距今 60–270 天，牛熊切换时会把中位线推向反方向），仅保留共形带宽校准与技能门控收缩
-  const maxBiasCap = horizonDays <= 5 ? 2.6 : horizonDays <= 20 ? 5.0 : 0;
-  const deadzone = horizonDays <= 5 ? 0.35 : 0.6;
+  //    B2 (v3.1)：带宽校准与中心追偏解耦 — 大幅收紧 5D/20D 中心漂移上限（5D: 0.6%, 20D: 1.5%, 60D: 0），
+  //    把纠偏算力集中到非对称上下尾安全垫（P10/P90）
+  const maxBiasCap = horizonDays <= 5 ? 0.60 : horizonDays <= 20 ? 1.50 : 0;
+  const deadzone = horizonDays <= 5 ? 0.40 : 0.70;
   const globalStats = computeSubsetConformalStats(valid, horizonDays, halfLife, targetCov, maxBiasCap, deadzone);
 
   // 全局未加权实盘覆盖率、下/上尾越界比例与 CRPS / CRPSS 审计
@@ -319,7 +344,11 @@ export function estimateForecastAutoCalibration(
   const baseCrps = baseCrpsN > 0 ? baseCrpsSum / baseCrpsN : null;
   const rawCrpss = baseCrps != null && baseCrps > 0 ? round(1 - rawMeanCrps / baseCrps, 3) : null;
 
-  // 2) V28-01 分宏观体制层次化贝叶斯混合（同体制样本 >= 12 时 70% 同体制 + 30% 全局）
+  // 2) V31-D2 分宏观体制渐进阻尼混合：按同体制样本量渐进赋权 [0.20, 0.55]（避免刚满 12 笔就 70% 剧烈换挡）
+  const effectiveRegimeWeight = options.regimeBlendWeight != null
+    ? clamp(options.regimeBlendWeight, 0.20, 0.85)
+    : round(clamp(0.20 + Math.max(0, sameRegime.length - regimeMinSamples) * 0.025, 0.20, 0.55), 2);
+
   let regimeAware = false;
   let finalBiasRaw = globalStats.biasShiftRaw;
   let finalLowerScaleRaw = globalStats.lowerScale;
@@ -330,18 +359,61 @@ export function estimateForecastAutoCalibration(
   if (currentRegimeTag && sameRegime.length >= regimeMinSamples) {
     regimeAware = true;
     const regStats = computeSubsetConformalStats(sameRegime, horizonDays, Math.max(6, Math.round(halfLife * 0.85)), targetCov, maxBiasCap, deadzone);
-    finalBiasRaw = regimeBlendWeight * regStats.biasShiftRaw + (1 - regimeBlendWeight) * globalStats.biasShiftRaw;
-    finalLowerScaleRaw = regimeBlendWeight * regStats.lowerScale + (1 - regimeBlendWeight) * globalStats.lowerScale;
-    finalUpperScaleRaw = regimeBlendWeight * regStats.upperScale + (1 - regimeBlendWeight) * globalStats.upperScale;
-    displayEwmaBias = regimeBlendWeight * regStats.ewmaBias + (1 - regimeBlendWeight) * globalStats.ewmaBias;
+    // 先把全局与同体制单分量限幅到安全区间 [0.85, 1.60] 再混合，防止全局极端尾值盖过渐进体制信号
+    const gLo = clamp(globalStats.lowerScale, 0.85, 1.60);
+    const gHi = clamp(globalStats.upperScale, 0.85, 1.55);
+    const rLo = clamp(regStats.lowerScale, 0.85, 1.60);
+    const rHi = clamp(regStats.upperScale, 0.85, 1.55);
+    finalBiasRaw = effectiveRegimeWeight * regStats.biasShiftRaw + (1 - effectiveRegimeWeight) * globalStats.biasShiftRaw;
+    finalLowerScaleRaw = effectiveRegimeWeight * rLo + (1 - effectiveRegimeWeight) * gLo;
+    finalUpperScaleRaw = effectiveRegimeWeight * rHi + (1 - effectiveRegimeWeight) * gHi;
+    displayEwmaBias = effectiveRegimeWeight * regStats.ewmaBias + (1 - effectiveRegimeWeight) * globalStats.ewmaBias;
     const regIn80 = sameRegime.filter(o => o.actualPct >= o.p10 && o.actualPct <= o.p90).length;
     displayCoveragePct = round((regIn80 / sameRegime.length) * 100, 1);
   }
 
-  const biasShiftPct = maxBiasCap > 0 ? round(clamp(finalBiasRaw, -maxBiasCap, maxBiasCap), 2) : 0;
-  const lowerBandScale = round(clamp(finalLowerScaleRaw, 0.88, 1.60), 2);
-  const upperBandScale = round(clamp(finalUpperScaleRaw, 0.88, 1.55), 2);
-  const bandScale = round(clamp((lowerBandScale + upperBandScale) / 2, 0.85, 1.55), 2);
+  // V31-D2 波动扩张左尾棘轮（Downside Ratchet）：近 10 日波动显著高于 60 日常态时，禁止收窄下沿安全垫
+  const recentVolRatio = options.recentVolRatio ?? null;
+  let downsideRatchetActive = false;
+  if (recentVolRatio != null && Number.isFinite(recentVolRatio) && recentVolRatio > 1.25) {
+    if (finalLowerScaleRaw < 1.05) {
+      finalLowerScaleRaw = 1.05;
+      downsideRatchetActive = true;
+    }
+  }
+
+  // V31-D1 严格因果药效熔断自动回滚自检（Auto-Rollback Guard）：
+  // 用前段历史估出的参数在最近 8 笔已到期样本上做严格样本外回检；若近期纠偏后 CRPS 持续劣于原始模型且覆盖偏低，
+  // 或调用方显式检测到连续 2 次 degraded，自动切回稳健兜底模式（safe_fallback）
+  let safeFallback = Boolean(options.forceSafeFallback);
+  if (!safeFallback && n >= 16) {
+    const splitIdx = n - 8;
+    const trainSlice = valid.slice(0, splitIdx);
+    const evalSlice = valid.slice(splitIdx);
+    const trainStats = computeSubsetConformalStats(trainSlice, horizonDays, halfLife, targetCov, maxBiasCap, deadzone);
+    let rawEvalCrps = 0;
+    let calEvalCrps = 0;
+    let calIn80 = 0;
+    for (const o of evalSlice) {
+      rawEvalCrps += computeFiveQuantileCrps(o.actualPct, o);
+      const mid = o.p50 + trainStats.biasShiftRaw;
+      const calQ = {
+        p10: mid - Math.max(0.05, (o.p50 - o.p10) * trainStats.lowerScale),
+        p25: mid - Math.max(0.02, (o.p50 - o.p25) * trainStats.lowerScale),
+        p50: mid,
+        p75: mid + Math.max(0.02, (o.p75 - o.p50) * trainStats.upperScale),
+        p90: mid + Math.max(0.05, (o.p90 - o.p50) * trainStats.upperScale),
+      };
+      calEvalCrps += computeFiveQuantileCrps(o.actualPct, calQ);
+      if (o.actualPct >= calQ.p10 && o.actualPct <= calQ.p90) calIn80++;
+    }
+    const avgRawEval = rawEvalCrps / evalSlice.length;
+    const avgCalEval = calEvalCrps / evalSlice.length;
+    const calEvalCov = (calIn80 / evalSlice.length) * 100;
+    if (avgCalEval > avgRawEval + 0.12 && calEvalCov < 70) {
+      safeFallback = true;
+    }
+  }
 
   // 3) 技能门控收缩：若近期条件预测跑输无条件基准（CRPSS < -0.01），自动向基准平滑靠拢
   let baselineBlendAlpha = 0;
@@ -349,11 +421,25 @@ export function estimateForecastAutoCalibration(
     baselineBlendAlpha = round(clamp((-rawCrpss) * 3.5, 0.12, 0.40), 2);
   }
 
+  let biasShiftPct = maxBiasCap > 0 ? round(clamp(finalBiasRaw, -maxBiasCap, maxBiasCap), 2) : 0;
+  let lowerBandScale = round(clamp(finalLowerScaleRaw, 0.90, 1.60), 2);
+  let upperBandScale = round(clamp(finalUpperScaleRaw, 0.90, 1.55), 2);
+
+  if (safeFallback) {
+    // 药效熔断安全兜底：停止中心追偏、禁止激进收窄区间、提高基准收缩下限
+    biasShiftPct = 0;
+    lowerBandScale = round(clamp(Math.max(1.0, globalStats.lowerScale, downsideRatchetActive ? 1.05 : 1.0), 1.0, 1.60), 2);
+    upperBandScale = round(clamp(Math.max(1.0, globalStats.upperScale), 1.0, 1.55), 2);
+    baselineBlendAlpha = round(Math.max(baselineBlendAlpha, 0.25), 2);
+  }
+
+  const bandScale = round(clamp((lowerBandScale + upperBandScale) / 2, 0.90, 1.55), 2);
+
   const significantBias = Math.abs(biasShiftPct) >= 0.25;
   const significantWiden = bandScale >= 1.06 || lowerBandScale >= 1.08 || upperBandScale >= 1.08;
-  const significantTighten = !significantWiden && bandScale <= 0.94;
+  const significantTighten = !safeFallback && !significantWiden && bandScale <= 0.94;
   const isAsymmetric = Math.abs(lowerBandScale - upperBandScale) >= 0.08;
-  const applied = significantBias || significantWiden || significantTighten || baselineBlendAlpha > 0;
+  const applied = safeFallback || significantBias || significantWiden || significantTighten || baselineBlendAlpha > 0;
 
   const regimeShort = currentRegimeLabel || (
     currentRegimeTag === 'stagflation_haven' ? '滞胀避险'
@@ -369,7 +455,10 @@ export function estimateForecastAutoCalibration(
   let badge = regimeAware && regimeShort
     ? `${regimeShort}体制校准健康 · 无需纠偏`
     : '校准健康 · 无需纠偏';
-  if (significantWiden) {
+  if (safeFallback) {
+    mode = 'safe_fallback';
+    badge = `药效熔断 · 稳健兜底 (下×${lowerBandScale.toFixed(2)}/上×${upperBandScale.toFixed(2)} · 基准${Math.round(baselineBlendAlpha * 100)}%)`;
+  } else if (significantWiden) {
     mode = 'widened';
     const scaleTag = isAsymmetric
       ? `下沿×${lowerBandScale.toFixed(2)}/上沿×${upperBandScale.toFixed(2)}`
@@ -387,26 +476,34 @@ export function estimateForecastAutoCalibration(
 
   // 4) 生成非金融人士也能看懂的白话纠偏说明
   const actions: string[] = [];
-  if (significantWiden) {
-    if (isAsymmetric) {
-      actions.push(`按上下尾实盘越界差异非对称加宽预测带（下沿×${lowerBandScale.toFixed(2)}、上沿×${upperBandScale.toFixed(2)}；此前下越界 ${rawLowerBreachPct}% / 上越界 ${rawUpperBreachPct}%，总覆盖 ${displayCoveragePct}%）`);
-    } else {
-      actions.push(`把预测波动带自动加宽了 ${Math.round((bandScale - 1) * 100)}%（此前${regimeAware && regimeShort ? `「${regimeShort}」同类环境下 ${sameRegime.length} 次实盘` : `${n} 次实盘`}只有 ${displayCoveragePct}% 落在原区间内，说明近期行情晃得比平时更剧烈）`);
+  if (safeFallback) {
+    actions.push(`近期自校准在急变行情下药效走弱，系统已自动熔断回滚至稳健兜底：暂停中心追偏、只保底加宽不收窄（下×${lowerBandScale.toFixed(2)}/上×${upperBandScale.toFixed(2)}），并提高历史常态基准占比至 ${Math.round(baselineBlendAlpha * 100)}%`);
+  } else {
+    if (significantWiden) {
+      if (isAsymmetric) {
+        actions.push(`按上下尾实盘越界差异非对称加宽预测带（下沿×${lowerBandScale.toFixed(2)}、上沿×${upperBandScale.toFixed(2)}；此前下越界 ${rawLowerBreachPct}% / 上越界 ${rawUpperBreachPct}%，总覆盖 ${displayCoveragePct}%）`);
+      } else {
+        actions.push(`把预测波动带自动加宽了 ${Math.round((bandScale - 1) * 100)}%（此前${regimeAware && regimeShort ? `「${regimeShort}」同类环境下 ${sameRegime.length} 次实盘` : `${n} 次实盘`}只有 ${displayCoveragePct}% 落在原区间内，说明近期行情晃得比平时更剧烈）`);
+      }
+    } else if (significantTighten) {
+      actions.push(`把预测波动带温和收窄了 ${Math.round((1 - bandScale) * 100)}%（此前区间过宽，覆盖率达 ${displayCoveragePct}%）`);
     }
-  } else if (significantTighten) {
-    actions.push(`把预测波动带温和收窄了 ${Math.round((1 - bandScale) * 100)}%（此前区间过宽，覆盖率达 ${displayCoveragePct}%）`);
-  }
-  if (significantBias) {
-    const dirWord = biasShiftPct < 0 ? '偏乐观' : '偏悲观';
-    const adjWord = biasShiftPct < 0 ? '下调' : '上调';
-    actions.push(`将中位预测线自动${adjWord}了 ${Math.abs(biasShiftPct).toFixed(2)}%（此前实盘平均比原预测${dirWord}约 ${Math.abs(round(displayEwmaBias, 2))}%）`);
-  }
-  if (baselineBlendAlpha > 0) {
-    actions.push(`提高 ${Math.round(baselineBlendAlpha * 100)}% 的历史常态基准权重，防止行情拐点期惯性误判`);
+    if (downsideRatchetActive) {
+      actions.push('近期短窗波动明显放大，已启动下跌左尾棘轮保护（下沿不低于 ×1.05）');
+    }
+    if (significantBias) {
+      const dirWord = biasShiftPct < 0 ? '偏乐观' : '偏悲观';
+      const adjWord = biasShiftPct < 0 ? '下调' : '上调';
+      actions.push(`将中位预测线自动${adjWord}了 ${Math.abs(biasShiftPct).toFixed(2)}%（此前实盘平均比原预测${dirWord}约 ${Math.abs(round(displayEwmaBias, 2))}%）`);
+    }
+    if (baselineBlendAlpha > 0) {
+      actions.push(`提高 ${Math.round(baselineBlendAlpha * 100)}% 的历史常态基准权重，防止行情拐点期惯性误判`);
+    }
   }
 
+  const regPct = Math.round(effectiveRegimeWeight * 100);
   const regimeNote = regimeAware && regimeShort
-    ? `本次启用了「${regimeShort}」分体制专属纠偏（70% 同体制 ${sameRegime.length} 组样本 + 30% 全局 ${n} 组样本混合），`
+    ? `本次启用了「${regimeShort}」分体制渐进纠偏（${regPct}% 同体制 ${sameRegime.length} 组样本 + ${100 - regPct}% 全局 ${n} 组样本混合），`
     : (currentRegimeTag && regimeShort
       ? `当前「${regimeShort}」同体制历史样本仅 ${sameRegime.length} 组（不足 ${regimeMinSamples} 组门槛），已平滑回退至全局 ${n} 组实盘样本纠偏：`
       : `系统自动复盘了最近 ${n} 次已走完的 ${horizonDays} 日真实行情，`);
@@ -431,6 +528,9 @@ export function estimateForecastAutoCalibration(
     upperBandScale,
     baselineBlendAlpha,
     mode,
+    safeFallback,
+    effectiveRegimeWeight,
+    downsideRatchetActive,
     regimeAware,
     regimeTag: currentRegimeTag,
     regimeLabel: regimeShort,

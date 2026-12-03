@@ -169,8 +169,9 @@ function buildForecastScorecard(records, buildDailyGoldForecastFn, options = {})
         bandScale: Number(h5.autoCalibration?.bandScale ?? 1),
         lowerBandScale: h5.autoCalibration?.lowerBandScale,
         upperBandScale: h5.autoCalibration?.upperBandScale,
-        baselineBlendWeight: Number(h5.autoCalibration?.baselineBlendWeight ?? 0),
+        baselineBlendWeight: Number(h5.autoCalibration?.baselineBlendAlpha ?? h5.autoCalibration?.baselineBlendWeight ?? 0),
         regimeAware: Boolean(h5.autoCalibration?.regimeAware),
+        safeFallback: Boolean(h5.autoCalibration?.safeFallback),
       },
     });
 
@@ -280,8 +281,9 @@ function buildForecastScorecard(records, buildDailyGoldForecastFn, options = {})
         bandScale: Number(h20.autoCalibration?.bandScale ?? 1),
         lowerBandScale: h20.autoCalibration?.lowerBandScale,
         upperBandScale: h20.autoCalibration?.upperBandScale,
-        baselineBlendWeight: Number(h20.autoCalibration?.baselineBlendWeight ?? 0),
+        baselineBlendWeight: Number(h20.autoCalibration?.baselineBlendAlpha ?? h20.autoCalibration?.baselineBlendWeight ?? 0),
         regimeAware: Boolean(h20.autoCalibration?.regimeAware),
+        safeFallback: Boolean(h20.autoCalibration?.safeFallback),
       },
     });
   }
@@ -459,9 +461,10 @@ function renderEnhancedTile(title, metrics, regimeAwareDays = 0) {
   const dirStr = rep.directionHitRatePct != null
     ? `${rep.directionHitRatePct}% (${rep.directionHits}/${rep.directionTotal})`
     : '—';
+  const callRateBit = rep.directionalCallRatePct != null ? ` · 出方向 ${rep.directionalCallRatePct}%` : '';
   const bullSub = bull && bull.alwaysBullishHitRatePct != null
-    ? `对比无脑看涨 ${bull.alwaysBullishHitRatePct}%（差值 ${fmtSigned(bull.excessHitRatePct, 1)}）`
-    : (rep.directionWilson95 ? `95%置信区间 ${rep.directionWilson95.lowPct}%–${rep.directionWilson95.highPct}%` : '有效方向样本积累中');
+    ? `对比无脑看涨 ${bull.alwaysBullishHitRatePct}%（差值 ${fmtSigned(bull.excessHitRatePct, 1)}）${callRateBit}`
+    : (rep.directionWilson95 ? `95%置信区间 ${rep.directionWilson95.lowPct}%–${rep.directionWilson95.highPct}%${callRateBit}` : '有效方向样本积累中');
 
   const crpsStr = rep.meanCrps != null ? `${rep.meanCrps.toFixed(2)}%` : '—';
   const crpssStr = rep.crpss != null ? fmtSigned(rep.crpss * 100, 1) : '—';

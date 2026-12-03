@@ -75,7 +75,7 @@ import type { InstitutionalSignal } from '../types/institutional.js';
 import { InstitutionalFlowsRepo } from '../db/institutional-flows.js';
 import { ensureInstitutionalFlows } from '../utils/ensure-flows.js';
 import { computeInstitutionalSignal } from '../indicators/flow-signal.js';
-import { formatQuantScoreConsole } from '../indicators/quant-score.js';
+import { computeQuantScore, formatQuantScoreConsole, formatQuantScoreMarkdown, type QuantScoreResult } from '../indicators/quant-score.js';
 import type { PatternMatch } from '../types/calibration.js';
 import {
   evaluateDataQualityGate,
@@ -100,7 +100,6 @@ import {
   formatPredictionTrackConsole,
   type PredictionTrackStats,
 } from '../utils/prediction-track.js';
-import { formatQuantScoreMarkdown } from '../indicators/quant-score.js';
 import {
   applyNonActionableOverlay,
   applyDualHoldOverlay,
@@ -117,6 +116,7 @@ export async function analysisCommand(options: {
   md: boolean;
   smart: boolean;
   detail: boolean;
+  quantFallback?: boolean;
 }): Promise<number> {
   const startedAt = new Date().toISOString();
   console.log('\n🔬 GoldRush 综合分析启动...\n');
@@ -205,55 +205,109 @@ export async function analysisCommand(options: {
     console.warn('  ⚠️ 主力数据补齐失败（不影响分析继续）:', err instanceof Error ? err.message : err);
   }
 
-  /** 包裹 agent 调用，超时 or 异常时使用回落值 */
+  // Step 1.9 (v3.1 A2): 前置计算本地量化分（零 LLM，100% 稳定），彻底杜绝 LLM 超时导致 quantScore 丢失
+  let goldDeviation: number | null = null;
+  let preQuantResult: QuantScoreResult | null = null;
+  try {
+    const recent120 = priceRepo.getRecent(120);
+    const closes = forwardFillCloses(recent120);
+    goldDeviation = latestDeviationFromMA(closes, 20);
+    const prelimRegime = detectMacroRegime(marketData, goldDeviation);
+    const dxyPicked = pickMacroSeries(recent120, r => r.dollarIndex);
+    const us10yPicked = pickMacroSeries(recent120, r => r.us10yYield);
+    const tipsPicked = pickMacroSeries(recent120, r => r.tipsYield);
+    if (closes.length >= 20) {
+      preQuantResult = computeQuantScore({
+        closes,
+        dxy: dxyPicked.values,
+        us10y: us10yPicked.values,
+        tips: tipsPicked.values,
+        macroAgeDays: {
+          dxy: dxyPicked.ageDays,
+          us10y: us10yPicked.ageDays,
+          tips: tipsPicked.ageDays,
+        },
+        flowSignal: flowSignal ?? undefined,
+        regimeTag: prelimRegime.tag,
+      });
+      console.log(`  🔢 前置量化评分就绪: ${preQuantResult.score}/100（覆盖度 ${Math.round(preQuantResult.coverage * 100)}%）`);
+    }
+  } catch (err) {
+    console.warn('  ⚠️ 前置量化计算失败（稍后由编排器重算）:', err instanceof Error ? err.message : err);
+  }
+
+  /** 包裹 agent 调用，超时 or 异常时使用回落值并记录超时计数 */
   async function analyzeWithFallback<T>(
     label: string,
     fn: () => Promise<T>,
     fallback: T,
-  ): Promise<T> {
+  ): Promise<{ value: T; timedOut: boolean }> {
     try {
-      return await fn();
+      const value = await fn();
+      return { value, timedOut: false };
     } catch (err) {
-      const reason = err instanceof AgentTimeoutError ? '超时' : (err instanceof Error ? err.message : String(err));
+      const isTimeout = err instanceof AgentTimeoutError;
+      const reason = isTimeout ? '超时' : (err instanceof Error ? err.message : String(err));
       console.warn(`  ⚠️ ${label} 分析异常 (${reason})，降级为中性估值`);
-      return fallback;
+      return { value: fallback, timedOut: true };
     }
   }
 
   // Step 2: 四维度分析（两批：技术+基本面 并行，情绪+基金 并行）
   console.log('  🧠 Step 2: 四维度分析...');
   console.log('  📊 分析中: 技术面 & 基本面...');
-  const [technical, fundamental] = await Promise.all([
+  const [techRes, fundmRes] = await Promise.all([
     analyzeWithFallback('技术面', () => new TechnicalAgent().analyze(marketData), TECHNICAL_FALLBACK),
     analyzeWithFallback('基本面', () => new FundamentalAgent().analyze(marketData), FUNDAMENTAL_FALLBACK),
   ]);
+  const technical = techRes.value;
+  const fundamental = fundmRes.value;
   console.log(`  ✅ 技术面 ${technical.score}/100 | 基本面 ${fundamental.score}/100`);
 
-  console.log('  📊 分析中: 情绪面 & 基金面...');
-  const [sentiment, fund] = await Promise.all([
-    analyzeWithFallback('情绪面', () => new SentimentAgent().analyze(marketData, flowSignal), SENTIMENT_FALLBACK),
-    analyzeWithFallback('基金面', () => new FundAgent().analyze(marketData), FUND_FALLBACK),
-  ]);
+  let sentRes: { value: typeof SENTIMENT_FALLBACK; timedOut: boolean };
+  let fundRes: { value: typeof FUND_FALLBACK; timedOut: boolean };
+  const allowQuantFallback = options.quantFallback !== false;
+  if (techRes.timedOut && fundmRes.timedOut && allowQuantFallback && preQuantResult) {
+    console.warn('  ⚡ [v3.1 A1] 首轮两维均超时，直接启用零-LLM 量化兜底模式，跳过后续 LLM 等待');
+    sentRes = { value: SENTIMENT_FALLBACK, timedOut: true };
+    fundRes = { value: FUND_FALLBACK, timedOut: true };
+  } else {
+    console.log('  📊 分析中: 情绪面 & 基金面...');
+    [sentRes, fundRes] = await Promise.all([
+      analyzeWithFallback('情绪面', () => new SentimentAgent().analyze(marketData, flowSignal), SENTIMENT_FALLBACK),
+      analyzeWithFallback('基金面', () => new FundAgent().analyze(marketData), FUND_FALLBACK),
+    ]);
+  }
+  const sentiment = sentRes.value;
+  const fund = fundRes.value;
   console.log(`  ✅ 情绪面 ${sentiment.score}/100 | 基金面 ${fund.valuation.level}`);
 
-  // Step 2.5: 强制反驳（rebuttal.ts 内部已有 try/catch + fallback，此处再加一层保险）
+  const timedOutDimensions =
+    (techRes.timedOut ? 1 : 0)
+    + (fundmRes.timedOut ? 1 : 0)
+    + (sentRes.timedOut ? 1 : 0)
+    + (fundRes.timedOut ? 1 : 0);
+  const useQuantFallbackMode = timedOutDimensions >= 2 && allowQuantFallback && preQuantResult != null;
+  const llmStatus: 'ok' | 'partial_timeout' | 'quant_fallback' = useQuantFallbackMode
+    ? 'quant_fallback'
+    : timedOutDimensions >= 1
+      ? 'partial_timeout'
+      : 'ok';
+
+  // Step 2.5: 强制反驳（quant_fallback 模式下跳过慢 LLM 调用）
   console.log('  ⚔️ Step 2.5: 强制反驳...');
   const rebuttalAgent = new RebuttalAgent();
-  const rebuttal = await analyzeWithFallback(
-    '反驳',
-    () => rebuttalAgent.rebut(technical, fundamental, sentiment, fund, marketData),
-    REBUTTAL_FALLBACK,
-  );
+  const rebuttal = useQuantFallbackMode
+    ? REBUTTAL_FALLBACK
+    : (await analyzeWithFallback(
+      '反驳',
+      () => rebuttalAgent.rebut(technical, fundamental, sentiment, fund, marketData),
+      REBUTTAL_FALLBACK,
+    )).value;
   let scoreBreakdown = buildScoreBreakdown(technical, fundamental, sentiment, rebuttal);
   console.log(`  ✅ 反驳完成 (看空力度: ${rebuttal.bearScore}/100, 强度: ${rebuttal.rebuttalStrength})`);
   console.log(`  📈 ${formatScoreBreakdownOneLine(scoreBreakdown)}`);
   console.log(formatScoreBreakdownConsole(scoreBreakdown));
-
-  let goldDeviation: number | null = null;
-  try {
-    const closes = forwardFillCloses(priceRepo.getRecent(60));
-    goldDeviation = latestDeviationFromMA(closes, 20);
-  } catch { /* ignore */ }
 
   const macroRegime = detectMacroRegime(marketData, goldDeviation);
   const causalChains = matchCausalChains(marketData, macroRegime, goldDeviation);
@@ -334,26 +388,13 @@ export async function analysisCommand(options: {
     climateUpPct,
   };
 
-  // Step 3: 综合编排（orchestrator.ts 内部已有 try/catch + fallback，此处再加一层）
-  console.log('  🎯 Step 3: 综合编排...');
+  // Step 3: 综合编排（quant_fallback 模式下直接基于前置量化分生成完整可用报告）
+  console.log(useQuantFallbackMode ? '  ⚡ Step 3: 零-LLM 量化兜底编排...' : '  🎯 Step 3: 综合编排...');
   const orchestrator = new OrchestratorAgent();
   let report: GoldAnalysisReport;
-  try {
-    report = await orchestrator.orchestrate(
-      marketData,
-      technical,
-      fundamental,
-      sentiment,
-      fund,
-      rebuttal,
-      options.horizon,
-      orchestrateOpts,
-    );
-  } catch (err) {
-    const reason = err instanceof AgentTimeoutError ? '超时' : (err instanceof Error ? err.message : String(err));
-    console.warn(`  ⚠️ 编排 Agent 异常 (${reason})，使用回落报告`);
-    // 构建最小可用报告
-    const fallbackScore = Math.round((technical.score + fundamental.score + sentiment.score) / 3);
+  if (useQuantFallbackMode && preQuantResult) {
+    const qScore = preQuantResult.score;
+    const qDir = directionFromScore(qScore);
     report = {
       timestamp: new Date().toISOString(),
       marketData,
@@ -363,12 +404,130 @@ export async function analysisCommand(options: {
       fund,
       rebuttal,
       tailRisks: rebuttal.tailRisks ?? [],
+      dataQuality: {
+        overallConfidence: validation.overallConfidence,
+        warnings: priceWarnings,
+      },
       overall: {
-        score: fallbackScore,
-        direction: 'neutral',
-        scenarios: {} as any,
-      } as any,
-    } as GoldAnalysisReport;
+        score: qScore,
+        direction: qDir,
+        quantScore: qScore,
+        quantFactors: preQuantResult.factors,
+        quantCoverage: preQuantResult.coverage,
+        quantMissingFactors: preQuantResult.missingFactors,
+        quantStaleFactors: preQuantResult.staleFactors,
+        calibration: {
+          scoreRange: 'N/A',
+          historicalAccuracy: null,
+          historicalAccuracy20d: null,
+          systematicBias: '零-LLM 量化兜底模式（未套用 LLM 分桶校准）',
+          sampleSize: 0,
+        },
+        scenarios: {
+          base: {
+            probability: scenarioProbs.base,
+            description: `零-LLM 量化兜底模式（LLM 超时 ${timedOutDimensions}/4 维）：按 11 维纯本地量化结构（${qScore}/100）维持中性偏克制研判。`,
+            goldPrice: marketData.london?.price?.value != null ? `$${Math.round(marketData.london.price.value)}/oz 附近震荡` : '参考最新现货锚定价',
+            action: '以纪律定投为主，暂不因单日叙事追涨杀跌',
+            confidence: 'low',
+          },
+          upside: {
+            probability: scenarioProbs.upside,
+            description: '实际利率回落或避险升温推动金价上破近期阻力带。',
+            goldPrice: '突破近 20 日上沿',
+            trigger: '美债实际利率 TIPS 走低或美元指数跌破支撑',
+            action: '保持既有定投，不盲目高位加杠杆',
+            confidence: 'low',
+          },
+          downside: {
+            probability: scenarioProbs.downside,
+            description: '实际利率偏高或美元走强导致阶段性回踩。',
+            goldPrice: '回踩近 20 日均线下方',
+            trigger: '通胀超预期引发加息预期或美元强势抽水',
+            action: '控制总仓位上限（≤40%），逢急跌分批执行定投',
+            confidence: 'low',
+          },
+        },
+        shortTerm: {
+          horizon: 'short-term',
+          action: 'LLM 降级兜底中，维持定投骨架、暂停主动激进波段',
+          entryZone: '分批定投，不追高',
+          target: '参考走势预测页 5日/20日区间',
+          stopLoss: '单笔波段不超过 3%–5%',
+          recommendedProduct: '黄金ETF (518880) / 支付宝黄金积存金',
+          riskWarning: `本期为纯量化兜底模式（LLM ${timedOutDimensions}/4 维超时），仓位已硬封顶且不高于上一日目标。`,
+        },
+        midTerm: {
+          horizon: 'medium-term',
+          investAdvice: {
+            dipInvest: 'continue',
+            positionAdjust: 'hold',
+            recommendedFund: '低费率黄金ETF联接 C/A 类（按持有期选择）',
+          },
+          keyLevels: {
+            supportZone: '参考 MA20/MA60 均线支撑',
+            resistanceZone: '参考近期阶段前高',
+          },
+          riskWarning: '宏观利率与汇率波动仍高，避免一次性满仓。',
+        },
+      },
+    };
+    try {
+      const rowId = reportsRepo.insert({
+        date: today,
+        horizon: options.horizon,
+        reportJson: JSON.stringify(report),
+        overallScore: qScore,
+        quantScore: qScore,
+        direction: qDir,
+      });
+      report.reportRowId = rowId;
+    } catch { /* non-blocking */ }
+  } else {
+    try {
+      report = await orchestrator.orchestrate(
+        marketData,
+        technical,
+        fundamental,
+        sentiment,
+        fund,
+        rebuttal,
+        options.horizon,
+        orchestrateOpts,
+      );
+    } catch (err) {
+      const reason = err instanceof AgentTimeoutError ? '超时' : (err instanceof Error ? err.message : String(err));
+      console.warn(`  ⚠️ 编排 Agent 异常 (${reason})，使用前置量化/回落报告`);
+      const fallbackScore = preQuantResult?.score ?? Math.round((technical.score + fundamental.score + sentiment.score) / 3);
+      report = {
+        timestamp: new Date().toISOString(),
+        marketData,
+        technical,
+        fundamental,
+        sentiment,
+        fund,
+        rebuttal,
+        tailRisks: rebuttal.tailRisks ?? [],
+        overall: {
+          score: fallbackScore,
+          direction: directionFromScore(fallbackScore),
+          quantScore: preQuantResult?.score,
+          quantFactors: preQuantResult?.factors,
+          quantCoverage: preQuantResult?.coverage,
+          quantMissingFactors: preQuantResult?.missingFactors,
+          quantStaleFactors: preQuantResult?.staleFactors,
+          scenarios: {} as any,
+        } as any,
+      } as GoldAnalysisReport;
+    }
+  }
+  // 确保前置量化结果绝不丢失
+  if (preQuantResult && report.overall.quantScore == null) {
+    report.overall.quantScore = preQuantResult.score;
+    report.overall.quantFactors = preQuantResult.factors;
+    report.overall.quantCoverage = preQuantResult.coverage;
+    report.overall.quantMissingFactors = preQuantResult.missingFactors;
+    report.overall.quantStaleFactors = preQuantResult.staleFactors;
   }
   scoreBreakdown = extendBreakdownWithCalibration(
     scoreBreakdown,
@@ -487,6 +646,7 @@ export async function analysisCommand(options: {
     direction: report.overall.direction,
     closes: closesForRisk,
     previousTargetPct,
+    timedOutDimensions,
   });
   report.overall.positionTargetPct = positionRec.targetPct;
   // 双分冲突：仓位结论与 actionOverride / 策略风险提示共用同一套文案
@@ -557,6 +717,8 @@ export async function analysisCommand(options: {
     trackHitRate: predictionTrack?.llm.hitRate ?? null,
     trackSampleSize: predictionTrack?.llm.total ?? null,
     dayDelta,
+    timedOutDimensions,
+    llmStatus,
   });
   console.log(formatReliabilityConsole(reliabilityCard));
 
@@ -574,10 +736,20 @@ export async function analysisCommand(options: {
   });
   console.log(formatTransmissionConsole(transmission));
 
+  // v3.1 X1: 过滤过期或与当前实盘命中严重矛盾的旧反思标题，防止出现“近14日100%”与“当前45.5%”同屏打架
   let reflectOneLiner: string | null = null;
   try {
     const prevReflect = loadPreviousReflect();
-    if (prevReflect?.headline) reflectOneLiner = prevReflect.headline;
+    if (prevReflect?.headline) {
+      const genMs = prevReflect.generatedAt ? Date.parse(prevReflect.generatedAt) : NaN;
+      const ageDays = Number.isFinite(genMs) ? (Date.now() - genMs) / 86_400_000 : 999;
+      const liveHit = predictionTrack?.llm?.hitRate ?? null;
+      const reflectHit = prevReflect.totals?.hitRate ?? null;
+      const contradictsLive = liveHit != null && reflectHit != null && Math.abs(reflectHit - liveHit) > 35;
+      if (ageDays <= 14 && !contradictsLive) {
+        reflectOneLiner = prevReflect.headline;
+      }
+    }
   } catch { /* ignore */ }
   const readingChecklist = buildReadingChecklist({
     reliability: reliabilityCard,
@@ -674,6 +846,8 @@ export async function analysisCommand(options: {
       reliabilityCard,
       reportExtras,
       snippetAudit: marketData.snippetAudit ?? null,
+      llmStatus,
+      timedOutDimensions,
     });
     console.log(`\n📝 报告已保存为 Markdown: ${mdPath}`);
     console.log(`   结构化 sidecar: ${metaPath}`);

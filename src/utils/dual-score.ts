@@ -288,6 +288,55 @@ export function formatDualScoreConsole(v: DualScoreVerdict, indent = '  '): stri
   return v.banners.map(b => (b.startsWith(' ') ? `${indent}${b.trimStart()}` : `${indent}${b}`)).join('\n');
 }
 
+export function alignmentLabelZh(a: DualAlignment): string {
+  switch (a) {
+    case 'aligned': return '对齐良好';
+    case 'mild_gap': return '轻度偏差';
+    case 'conflict': return '双分冲突';
+    case 'quant_missing': return '量化分缺失';
+    default: return a;
+  }
+}
+
+export function actionPolicyLabelZh(p: DualActionPolicy): string {
+  switch (p) {
+    case 'both': return '双体系共识';
+    case 'quant_preferred': return '短线偏向量化结构';
+    case 'hold_on_conflict': return '冲突克制（维持定投+仓位封顶）';
+    case 'llm_only': return '仅 LLM（缺量化对照）';
+    default: return p;
+  }
+}
+
+/**
+ * v3.1 C3: 透明可解释层提示——当短期 LLM 近期命中偏弱而量化 5D 与中期 20D 明显占优时，
+ * 给普通读者明确指出仓位节奏优先参考“量化 + 中期 20D”，但不篡改底层因子权重。
+ */
+export function buildDualPrimaryGuidance(input: {
+  llmHitRate?: number | null;
+  llmTotal?: number | null;
+  llmTrailingMisses?: number | null;
+  quantHitRate?: number | null;
+  quantTotal?: number | null;
+  midTermHitRate?: number | null;
+  midTermTotal?: number | null;
+}): string | null {
+  const llmWeak =
+    ((input.llmHitRate != null && input.llmHitRate < 50) && (input.llmTotal ?? 0) >= 6)
+    || ((input.llmTrailingMisses ?? 0) >= 3);
+  const quantStrong = input.quantHitRate != null && input.quantHitRate >= 60 && (input.quantTotal ?? 0) >= 5;
+  const midStrong = input.midTermHitRate != null && input.midTermHitRate >= 65 && (input.midTermTotal ?? 0) >= 5;
+  if (!llmWeak || (!quantStrong && !midStrong)) return null;
+
+  const bits: string[] = [];
+  if (input.llmHitRate != null) bits.push(`LLM 5日命中 ${input.llmHitRate}%`);
+  if ((input.llmTrailingMisses ?? 0) >= 3) bits.push(`近连错 ${input.llmTrailingMisses} 笔`);
+  const refs: string[] = [];
+  if (quantStrong) refs.push(`量化 5日（${input.quantHitRate}%）`);
+  if (midStrong) refs.push(`中期 20日（${input.midTermHitRate}%）`);
+  return `近期短期 AI 易受宏观叙事干扰偏空（${bits.join('、')}），实盘表现以 ${refs.join(' + ')} 更稳健；建议双分分歧时优先参考量化分与中期结构把握定投节奏（底层因子权重保持中立不私自倾斜）。`;
+}
+
 export function formatDualScoreMarkdown(v: DualScoreVerdict): string {
   const lines = [
     '## ⚖️ 双打分机制（LLM × 量化）',
@@ -298,11 +347,11 @@ export function formatDualScoreMarkdown(v: DualScoreVerdict): string {
     `| 量化（纯本地因子） | **${v.quantScore ?? 'N/A'}/100** | ${v.quantDirection ? dirLabel(v.quantDirection) : 'N/A'} |`,
   ];
   if (v.delta != null) {
-    lines.push(`| 偏差 (LLM−量化) | **${v.delta > 0 ? '+' : ''}${v.delta}** | ${v.alignment} |`);
+    lines.push(`| 偏差 (LLM−量化) | **${v.delta > 0 ? '+' : ''}${v.delta}** | ${alignmentLabelZh(v.alignment)} |`);
   }
   lines.push('');
-  lines.push(`- **对齐状态**：\`${v.alignment}\``);
-  lines.push(`- **操作策略**：\`${v.actionPolicy}\``);
+  lines.push(`- **对齐状态**：${alignmentLabelZh(v.alignment)}`);
+  lines.push(`- **操作策略**：${actionPolicyLabelZh(v.actionPolicy)}`);
   if (v.actionOverride) {
     lines.push(`- ⚠️ **分歧说明**：${v.actionOverride.headline} — ${v.actionOverride.action}`);
   }

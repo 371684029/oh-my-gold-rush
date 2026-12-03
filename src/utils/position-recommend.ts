@@ -75,6 +75,8 @@ export interface PositionRecommendInput {
   maxDailyDelta?: number;
   /** 用户自述当前相对计划仓 %（再平衡带提示） */
   userActualPct?: number | null;
+  /** V31-A3: AI 维度超时数量（>=2 时硬封顶 <=40% 且不高于昨日目标仓） */
+  timedOutDimensions?: number | null;
 }
 
 /** 偏离目标仓超过该百分点才提示再平衡（v2.9 P2） */
@@ -244,6 +246,16 @@ export function recommendPosition(input: PositionRecommendInput): PositionRecomm
     constraints.push('四维一致性弱：不加仓');
   }
 
+  // 4b) V31-A3: AI 多维超时降级，杜绝异常日反而加仓
+  const timedOutDims = Math.max(0, Math.round(input.timedOutDimensions ?? 0));
+  if (timedOutDims >= 2) {
+    const cap = input.previousTargetPct != null && Number.isFinite(input.previousTargetPct)
+      ? Math.min(40, Math.round(input.previousTargetPct))
+      : 40;
+    target = Math.min(target, cap);
+    constraints.push(`AI ${timedOutDims} 维超时降级：仓位上限 ${cap}%，禁止加仓`);
+  }
+
   // 5) 主力 flow
   if (input.flowScore != null) {
     if (input.flowScore <= 35) {
@@ -306,10 +318,16 @@ export function recommendPosition(input: PositionRecommendInput): PositionRecomm
   target = Math.round(clamp(target, 15, 90));
   const rawTargetPct = target;
 
-  // 8) 日平滑（相对昨日）
+  // 8) 日平滑（相对昨日）；V31-A3 多维超时日绝不高于昨日仓位且不超 40%
   const maxDelta = input.maxDailyDelta ?? POSITION_MAX_DAILY_DELTA;
   const sm = smoothTargetPct(target, input.previousTargetPct, maxDelta);
   target = sm.target;
+  if (timedOutDims >= 2) {
+    const hardCap = input.previousTargetPct != null && Number.isFinite(input.previousTargetPct)
+      ? Math.min(40, Math.round(input.previousTargetPct))
+      : 40;
+    target = Math.min(target, hardCap);
+  }
   if (sm.applied) {
     badges.push('日调受限');
     constraints.push(

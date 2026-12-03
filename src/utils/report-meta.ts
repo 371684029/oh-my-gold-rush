@@ -89,6 +89,10 @@ export interface ReportMeta {
   snippetAudit?: { allMatched: boolean; warnings: string[] } | null;
   /** v3.0 — 日报 prob-path 与 /forecast 5D P50 偏差超阈 */
   pathForecastMismatch?: boolean | null;
+  /** v3.1 (A1/A2) — LLM 链路执行状态（正常 / 部分超时 / 零 LLM 量化保底） */
+  llmStatus?: 'ok' | 'partial_timeout' | 'quant_fallback' | null;
+  /** v3.1 (A2/A3) — 超时退化的分析维度数 */
+  timedOutDimensions?: number | null;
 }
 
 export interface BuildReportMetaInput {
@@ -102,6 +106,8 @@ export interface BuildReportMetaInput {
   probPath?: ProbPathMeta | null;
   snippetAudit?: { allMatched: boolean; warnings: string[] } | null;
   pathForecastMismatch?: boolean | null;
+  llmStatus?: 'ok' | 'partial_timeout' | 'quant_fallback' | null;
+  timedOutDimensions?: number | null;
 }
 
 export function buildReportMeta(input: BuildReportMetaInput): ReportMeta {
@@ -231,6 +237,8 @@ export function buildReportMeta(input: BuildReportMetaInput): ReportMeta {
       : null,
     snippetAudit: input.snippetAudit ?? null,
     pathForecastMismatch: input.pathForecastMismatch ?? null,
+    llmStatus: input.llmStatus ?? null,
+    timedOutDimensions: input.timedOutDimensions ?? null,
   };
 }
 

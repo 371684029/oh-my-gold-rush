@@ -1,0 +1,12 @@
+{
+  "scenario": "sharp-pullback",
+  "description": "高位急跌 + 强美元/高实际利率压制 + 短期超卖防踏空",
+  "llmStatus": "ok",
+  "timedOutDimensions": 0,
+  "technical": { "score": 32, "direction": "bearish", "summary": "跌破 MA20，RSI 接近超卖区，短线抛压集中" },
+  "fundamental": { "score": 38, "direction": "bearish", "summary": "通胀黏性推升 TIPS 与美元，短期流动性偏紧" },
+  "sentiment": { "score": 44, "direction": "neutral", "summary": "市场避险与获利了结交织，波动率飙升" },
+  "fund": { "valuation": { "level": "high" } },
+  "rebuttal": { "bearScore": 68, "rebuttalStrength": "moderate", "adjustedScore": 36, "bearPoints": [{ "point": "高实际利率压制黄金机会成本", "probability": 60 }], "bullVulnerabilities": [], "tailRisks": [] },
+  "expected": { "minScore": 30, "maxScore": 45, "quantScore": 52, "actionable": true }
+}

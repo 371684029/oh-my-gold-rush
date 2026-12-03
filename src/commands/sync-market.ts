@@ -5,6 +5,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { getDb, closeDb } from '../db/index.js';
 import { reconcileGoldPrices } from '../utils/market-reconcile.js';
+import { buildPredictionTrackStats, savePredictionTrackJson } from '../utils/prediction-track.js';
 
 const require = createRequire(import.meta.url);
 
@@ -100,6 +101,16 @@ export async function syncMarketCommand(opts: SyncMarketOptions = {}): Promise<n
   }
   if (res.meta?.obsDates?.tips || res.meta?.obsDates?.cftc) {
     console.log(chalk.gray(`   观测日: FRED TIPS ${res.meta.obsDates.tips ?? '—'} · CFTC ${res.meta.obsDates.cftc ?? '—'}`));
+  }
+
+  // v3.1 C2: 行情同步完成后纯本地自动刷新 docs/goldrush-stats-latest.json（无需依赖 LLM）
+  try {
+    const db = getDb();
+    const stats = buildPredictionTrackStats(db, 90, 5);
+    const statsPath = savePredictionTrackJson(stats, docsDir);
+    console.log(chalk.gray(`   📊 预测对账统计已自动刷新: ${statsPath}（LLM 5D ${stats.llm.hitRate ?? '—'}% · 量化 5D ${stats.quant.hitRate ?? '—'}%）`));
+  } catch { /* non-blocking if DB absent */ } finally {
+    try { closeDb(); } catch { /* ignore */ }
   }
   return 0;
 }

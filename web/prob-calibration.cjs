@@ -4,6 +4,7 @@
 // GoldRush v2.6 — 概率扇面实证校准（CRPS + P10–P90 覆盖率）与防钓鱼消息面事后审计
 // 纯函数，零 DB/网络依赖，复用于 `goldrush calibrate --crps / --news-audit` 与 Web `/forecast` 成绩单。
 Object.defineProperty(exports, "__esModule", { value: true });
+exports.isLowSnrNeutral = isLowSnrNeutral;
 exports.pinballLoss = pinballLoss;
 exports.computeFiveQuantileCrps = computeFiveQuantileCrps;
 exports.evaluateProbFanCalibration = evaluateProbFanCalibration;
@@ -16,6 +17,21 @@ const decision_thresholds_js_1 = require("./decision-thresholds.cjs");
 function round(v, digits = 2) {
     const m = Math.pow(10, digits);
     return Math.round(v * m) / m;
+}
+/**
+ * v3.1 B3 — 波动自适应信噪比（SNR）中性门控：
+ * 正态近似下 80% 带宽 (p90 - p10) ≈ 2.56σ，0.035 × 带宽 ≈ 0.09σ；
+ * 当预测中位数 |p50| < max(0.20%, 0.035 * (p90 - p10)) 时，说明预期偏移远小于近期波动噪声，
+ * 归为“震荡中性”而不强行押单边方向（同时保留有效出方向比例，杜绝把出方向率压成 0%）。
+ */
+function isLowSnrNeutral(p50, p10, p90) {
+    if (!Number.isFinite(p50))
+        return true;
+    const bandWidth = (p10 != null && p90 != null && Number.isFinite(p10) && Number.isFinite(p90))
+        ? Math.max(0, p90 - p10)
+        : 0;
+    const threshold = Math.max(0.20, 0.035 * bandWidth);
+    return Math.abs(p50) < threshold;
 }
 /** 单个分位 τ 的 Pinball Loss：ρ_τ(y - q) */
 function pinballLoss(actual, quantileValue, tau) {
@@ -56,6 +72,7 @@ function evaluateProbFanCalibration(samples, horizonDays) {
             directionHitRatePct: null,
             directionHits: 0,
             directionTotal: 0,
+            directionalCallRatePct: null,
             directionWilson95: null,
             calibrationVerdict: 'insufficient',
             calibrationLabel: '样本不足（待积累）',
@@ -91,8 +108,8 @@ function evaluateProbFanCalibration(samples, horizonDays) {
             });
             baseCrpsCount++;
         }
-        // 方向胜率：仅在预测中位数显著偏离 0（±0.2%）且实盘非持平时计入
-        if (Math.abs(s.p50) >= 0.2 && Math.abs(s.actualPct) >= 0.1) {
+        // v3.1 B3 方向胜率：仅在预测中位数通过波动自适应 SNR 门控且实盘非持平时计入
+        if (!isLowSnrNeutral(s.p50, s.p10, s.p90) && Math.abs(s.actualPct) >= 0.1) {
             dirTotal++;
             if ((s.p50 > 0 && s.actualPct > 0) || (s.p50 < 0 && s.actualPct < 0)) {
                 dirHits++;
@@ -109,6 +126,7 @@ function evaluateProbFanCalibration(samples, horizonDays) {
         ? round(1 - meanCrps / baselineCrps, 3)
         : null;
     const directionHitRatePct = dirTotal > 0 ? round((dirHits / dirTotal) * 100, 1) : null;
+    const directionalCallRatePct = n > 0 ? round((dirTotal / n) * 100, 1) : null;
     const wilson = dirTotal > 0 ? (0, decision_thresholds_js_1.wilsonIntervalHac)(dirHits, dirTotal, horizonDays) : null;
     const directionWilson95 = wilson
         ? { lowPct: round(wilson[0] * 100, 1), highPct: round(wilson[1] * 100, 1) }
@@ -142,6 +160,7 @@ function evaluateProbFanCalibration(samples, horizonDays) {
         directionHitRatePct,
         directionHits: dirHits,
         directionTotal: dirTotal,
+        directionalCallRatePct,
         directionWilson95,
         calibrationVerdict,
         calibrationLabel,

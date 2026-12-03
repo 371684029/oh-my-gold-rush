@@ -60,15 +60,78 @@ export function causalMeanLogReturn(prices: number[], asOfIdx: number): number {
 }
 
 /**
+ * B1 (v3.1): 严格因果体制收缩漂移（Regime-Shrunk Drift）。
+ * 消除把近 5 年单边牛市均值 μ_long 强行叠加到 5D / 20D 短中期路径上的多头惯性陷阱：
+ *   - 5D：向 0 强收缩（保留 ≤ 20% 长期漂移，避免回调期反复押涨）；
+ *   - 20D：结合近 60 日均线结构与实际利率 60 日变动做温和体制收缩；
+ *   - 60D+：保留适度长期漂移底座。
+ */
+export function computeRegimeShrunkDrift(
+  prices: number[],
+  asOfIdx: number,
+  horizon: number,
+  options: {
+    tipsDelta60dBp?: number | null;
+    ma60DevPct?: number | null;
+  } = {},
+): { muHist: number; muTarget: number; shrinkLambda: number } {
+  const muHist = causalMeanLogReturn(prices, asOfIdx);
+  if (!Number.isFinite(muHist) || Math.abs(muHist) < 1e-9) {
+    return { muHist: 0, muTarget: 0, shrinkLambda: 1 };
+  }
+
+  // 严格因果计算近 60 日均线偏离（若调用方未显式传入）
+  let ma60DevPct = options.ma60DevPct ?? null;
+  if (ma60DevPct == null && asOfIdx >= 20) {
+    const start = Math.max(0, asOfIdx - 59);
+    let sum = 0;
+    let cnt = 0;
+    for (let i = start; i <= asOfIdx; i++) {
+      const p = prices[i]!;
+      if (Number.isFinite(p) && p > 0) {
+        sum += p;
+        cnt++;
+      }
+    }
+    const cur = prices[asOfIdx]!;
+    if (cnt >= 15 && sum > 0 && Number.isFinite(cur) && cur > 0) {
+      const ma = sum / cnt;
+      ma60DevPct = ((cur - ma) / ma) * 100;
+    }
+  }
+
+  let shrinkLambda = 0.70;
+  if (horizon <= 5) {
+    // 5D 短周期：大幅消除 5 年单边牛市漂移惯性
+    shrinkLambda = 0.15;
+    if (ma60DevPct != null && ma60DevPct < -1.0) shrinkLambda = 0.0;
+  } else if (horizon <= 20) {
+    // 20D 中短周期：默认温和收缩，若跌破 MA60 或实际利率 60 日显著上行则进一步归零
+    shrinkLambda = 0.30;
+    const tipsHeadwind = options.tipsDelta60dBp != null && options.tipsDelta60dBp > 15;
+    const belowMa60 = ma60DevPct != null && ma60DevPct < 0;
+    if (belowMa60 && tipsHeadwind) shrinkLambda = -0.10;
+    else if (belowMa60 || tipsHeadwind) shrinkLambda = 0.05;
+  } else {
+    // 60D：保留长期结构底座，但仍防极端牛市惯性过冲
+    shrinkLambda = 0.65;
+  }
+
+  const muTarget = muHist * shrinkLambda;
+  return { muHist, muTarget, shrinkLambda };
+}
+
+/**
  * F02: 标准去均值单步对数收益 FHS（Barone-Adesi, Giannopoulos & Vosper, 1999）。
  *   r_k = ln(P_{d+k} / P_{d+k-1})
- *   r_tilde_k = muRef + volScale * (r_k - muRef)
+ *   r_tilde_k = muTarget + volScale * (r_k - muRef)
  *   R_h = (exp(sum_{k=1..h} r_tilde_k) - 1) * 100
  *
  * 数学保证：
  * 1. 价格严格为正：R_h > -100%，无需硬编码截断补丁；
  * 2. 期望漂移不被 volScale 放大，仅残差波动率按 sigma_0 / sigma_d 缩放；
- * 3. 当 volScale = 1 时精确还原真实几何累计收益。
+ * 3. 当 muTarget = muRef 且 volScale = 1 时精确还原真实几何累计收益；
+ * 4. v3.1 (B1)：支持传入独立 muTarget（体制收缩漂移），剥离 5 年单边牛市惯性。
  */
 export function buildDemeanedLogFhsPath(
   prices: number[],
@@ -76,9 +139,11 @@ export function buildDemeanedLogFhsPath(
   horizon: number,
   volScale: number,
   muRef = 0,
+  muTarget?: number,
 ): number[] {
   const safeScale = Number.isFinite(volScale) && volScale > 0 ? volScale : 1;
   const safeMu = Number.isFinite(muRef) ? muRef : 0;
+  const safeTarget = muTarget !== undefined && Number.isFinite(muTarget) ? muTarget : safeMu;
   const out: number[] = [];
   let cumLog = 0;
 
@@ -86,7 +151,7 @@ export function buildDemeanedLogFhsPath(
     const pPrev = prices[startIdx + k - 1]!;
     const pCur = prices[startIdx + k]!;
     const r = pPrev > 0 && pCur > 0 ? Math.log(pCur / pPrev) : 0;
-    const rScaled = safeMu + safeScale * (r - safeMu);
+    const rScaled = safeTarget + safeScale * (r - safeMu);
     // 防止极端输入导致 exp 溢出
     cumLog += clamp(rScaled, -3, 3);
     const cumPct = (Math.exp(cumLog) - 1) * 100;

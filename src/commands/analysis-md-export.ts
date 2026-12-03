@@ -32,6 +32,8 @@ export interface AnalysisMdExportInput {
   reportExtras?: Record<string, unknown>;
   docsDir?: string;
   snippetAudit?: SnippetPriceAuditResult | null;
+  llmStatus?: 'ok' | 'partial_timeout' | 'quant_fallback' | null;
+  timedOutDimensions?: number | null;
 }
 
 function resolvePathForecastMismatch(docsDir: string, asOf: string, attached: ReturnType<typeof attachProbPath>): boolean {
@@ -72,6 +74,8 @@ export function saveAnalysisMarkdownBundle(input: AnalysisMdExportInput): {
     dualVerdict: input.dualVerdict ?? undefined,
     probPath: attached?.meta ?? null,
     probPathSvgs: attached ? { svg5: attached.svg5, svg20: attached.svg20 } : undefined,
+    llmStatus: input.llmStatus ?? undefined,
+    timedOutDimensions: input.timedOutDimensions ?? undefined,
   });
   fs.writeFileSync(filename, mdContent, 'utf-8');
   const snippetAudit = input.snippetAudit
@@ -87,6 +91,8 @@ export function saveAnalysisMarkdownBundle(input: AnalysisMdExportInput): {
     probPath: attached?.meta ?? null,
     snippetAudit,
     pathForecastMismatch,
+    llmStatus: input.llmStatus ?? null,
+    timedOutDimensions: input.timedOutDimensions ?? null,
   });
   const metaPath = saveReportMeta(filename, meta);
   const probPathNote = attached?.meta

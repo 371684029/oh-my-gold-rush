@@ -13,7 +13,8 @@ export type FeedbackCategory =
   | 'regime_switch'
   | 'skill_shrink'
   | 'drift_alert'
-  | 'drift_resolved';
+  | 'drift_resolved'
+  | 'auto_rollback';
 
 export type FollowupStatus = 'pending' | 'improved' | 'neutral' | 'degraded';
 
@@ -34,6 +35,7 @@ export interface ReplayCalibrationPoint {
     upperBandScale?: number;
     baselineBlendWeight: number;
     regimeAware?: boolean;
+    safeFallback?: boolean;
   };
 }
 
@@ -291,7 +293,7 @@ export function buildFeedbackLoopSummary(params: {
         categoryLabel: '行情换挡 · 换用同类参数',
         triggerSummary: `市场环境由「${prev.regimeLabel || prev.regimeTag}」切换为「${curr.regimeLabel || curr.regimeTag}」`,
         rootCause: '不同市场环境（比如单边避险 vs 平稳震荡）的涨跌脾气完全不同，继续沿用旧参数容易跑偏',
-        actionTaken: `自动切入「${curr.regimeLabel || curr.regimeTag}」专属历史误差池（同类经验占 70%、全历史占 30%）`,
+        actionTaken: `自动切入「${curr.regimeLabel || curr.regimeTag}」渐进式同类误差池（随样本量平滑混合 20%–55%，防止换挡过冲）`,
         beforeParams: `环境 ${prev.regimeLabel || prev.regimeTag}`,
         afterParams: `环境 ${curr.regimeLabel || curr.regimeTag} · 安全垫 ×${currLo.toFixed(2)}/×${currHi.toFixed(2)}`,
         followupHorizonSamples: followupSamples,
@@ -315,6 +317,27 @@ export function buildFeedbackLoopSummary(params: {
         actionTaken: `自动混入 ${Math.round(currBlend * 100)}% 历史长期平均规律，把激进预测往中间拉回`,
         beforeParams: `历史平均占比 ${Math.round(prevBlend * 100)}%`,
         afterParams: `历史平均占比 ${Math.round(currBlend * 100)}%`,
+        followupHorizonSamples: followupSamples,
+        followupStatus: 'pending',
+        followupLabel: '等待实盘检验',
+        followupMetrics: null,
+      });
+    }
+
+    // 5) V31-D1 药效熔断自动回滚（Auto-Rollback Guard）
+    if (!prev.autoCalibration.safeFallback && curr.autoCalibration.safeFallback && canEmit('auto_rollback', i, 4)) {
+      lastEventIdxByCat['auto_rollback'] = i;
+      detected.push({
+        eventId: `fb_${horizonDays}d_${curr.date}_auto_rollback`,
+        date: curr.date,
+        horizonDays,
+        category: 'auto_rollback',
+        categoryLabel: '药效熔断 · 自动切回稳健兜底',
+        triggerSummary: `近窗自校准样本外药效走弱（区间命中 ${preCal.cov80}% · 误差 ${preCal.crps.toFixed(2)}%），自动触发熔断回滚`,
+        rootCause: '行情急变期自适应追偏或收窄区间反而放大了样本外误差，需立刻止损回撤至保守兜底参数',
+        actionTaken: `中心追偏强制归零、下/上沿保底不收窄（×${currLo.toFixed(2)}/×${currHi.toFixed(2)}），历史基准权重提至 ${Math.round(currBlend * 100)}%`,
+        beforeParams: `自适应纠偏（下/上 ×${prevLo.toFixed(2)}/×${prevHi.toFixed(2)}）`,
+        afterParams: `稳健兜底（下/上 ×${currLo.toFixed(2)}/×${currHi.toFixed(2)} · 基准 ${Math.round(currBlend * 100)}%）`,
         followupHorizonSamples: followupSamples,
         followupStatus: 'pending',
         followupLabel: '等待实盘检验',

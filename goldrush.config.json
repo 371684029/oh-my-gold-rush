@@ -19,6 +19,6 @@
     "notifyOnFailure": true
   },
   "calibration": {
-    "walkForwardApplyOffset": false
+    "walkForwardApplyOffset": true
   }
 }

@@ -38,9 +38,11 @@ export const SYNC_TARGETS = [
   { src: 'src/utils/forecast-reflection.ts', dest: 'web/forecast-reflection.cjs' },
   { src: 'src/utils/forecast-ledger.ts',     dest: 'web/forecast-ledger.cjs' },
   { src: 'src/utils/feedback-ledger.ts',     dest: 'web/feedback-ledger.cjs' },
+  { src: 'src/utils/system-reliability-thresholds.ts', dest: 'web/system-reliability-thresholds.cjs' },
   { src: 'src/utils/system-reliability.ts',  dest: 'web/system-reliability.cjs' },
   { src: 'src/utils/forecast-path-alignment.ts', dest: 'web/forecast-path-alignment.cjs' },
   { src: 'src/utils/forecast-quantiles-shared.ts', dest: 'web/forecast-quantiles-shared.cjs' },
+  { src: 'src/utils/stale-thresholds.ts', dest: 'web/stale-thresholds.cjs' },
   { src: 'src/utils/stale-fields.ts', dest: 'web/stale-fields.cjs' },
 ];
 
@@ -71,6 +73,31 @@ export function transpileTsToWebCjs(sourceCode, srcRelPath) {
   return banner + rewritten;
 }
 
+/** v3.1 E1: 静态检查 web/*.cjs 与 web/routes/*.cjs 内所有本地相对 require() 目标是否存在，杜绝运行期 MODULE_NOT_FOUND */
+export function auditWebLocalRequires(rootDir = ROOT) {
+  const missing = [];
+  const scanDirs = [path.join(rootDir, 'web'), path.join(rootDir, 'web', 'routes')];
+  for (const dir of scanDirs) {
+    if (!fs.existsSync(dir)) continue;
+    for (const name of fs.readdirSync(dir)) {
+      if (!name.endsWith('.cjs')) continue;
+      const fullPath = path.join(dir, name);
+      const code = fs.readFileSync(fullPath, 'utf-8');
+      const re = /require\((["'])(\.\.?\/[^"']+)\1\)/g;
+      let m;
+      while ((m = re.exec(code)) !== null) {
+        const relTarget = m[2];
+        const resolved = path.resolve(dir, relTarget);
+        const exists = fs.existsSync(resolved) || fs.existsSync(`${resolved}.cjs`) || fs.existsSync(`${resolved}.js`);
+        if (!exists) {
+          missing.push(`${path.relative(rootDir, fullPath)} -> ${relTarget}`);
+        }
+      }
+    }
+  }
+  return missing;
+}
+
 export function runSync({ checkOnly = false, rootDir = ROOT } = {}) {
   const drifted = [];
   const updated = [];
@@ -92,7 +119,8 @@ export function runSync({ checkOnly = false, rootDir = ROOT } = {}) {
     }
   }
 
-  return { drifted, updated, total: SYNC_TARGETS.length };
+  const missingRequires = auditWebLocalRequires(rootDir);
+  return { drifted, updated, total: SYNC_TARGETS.length, missingRequires };
 }
 
 // 仅作为 CLI 直接执行时运行
@@ -106,8 +134,17 @@ if (isMain) {
       console.error('   Run `npm run sync:web` to regenerate.');
       process.exit(1);
     }
-    console.log(`✅ All ${res.total} web/*.cjs mirrors match src/utils/*.ts`);
+    if (res.missingRequires.length > 0) {
+      console.error(`❌ Broken local require() in web/*.cjs (${res.missingRequires.length}):`);
+      for (const item of res.missingRequires) console.error(`   - ${item}`);
+      process.exit(1);
+    }
+    console.log(`✅ All ${res.total} web/*.cjs mirrors match src/utils/*.ts (0 broken local requires)`);
   } else {
     console.log(`✅ Synced ${res.total} TS -> CJS mirrors (${res.updated.length} updated): ${res.updated.join(', ') || 'all up-to-date'}`);
+    if (res.missingRequires.length > 0) {
+      console.error(`⚠️ Detected broken local require() in web/*.cjs: ${res.missingRequires.join('; ')}`);
+      process.exit(1);
+    }
   }
 }

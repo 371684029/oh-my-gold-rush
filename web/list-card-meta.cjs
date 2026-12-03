@@ -154,7 +154,7 @@ function describeOutcome(raw) {
       tone: 'pending',
       mark: '⏳',
       short: '5日结果待回填',
-      detail: `当日预测${predZh}；约 5 个交易日后才能对账（>55记涨、<45记跌）`,
+      detail: `当日预测${predZh}；约 5 个交易日后才能对账（≥58记涨、≤42记跌）`,
     };
   }
   const ret = o.actual5dPct;
@@ -265,7 +265,7 @@ function renderListOutcomeHtml(outcome, escFn) {
   const d = describeOutcome(outcome);
   if (!d) return '';
   const title = esc(
-    '5日后金价涨跌对账：>55 预测涨、<45 预测跌；顺预测=朝预测方向走的幅度；相对同档=本日涨跌减同评分区间历史均值',
+    '5日后金价涨跌对账：≥58 预测涨、≤42 预测跌；顺预测=朝预测方向走的幅度；相对同档=本日涨跌减同评分区间历史均值',
   );
   return `<div class="rc-outcome rc-out-${d.tone}" title="${title}">
     <span class="rc-out-mark">${d.mark}</span>

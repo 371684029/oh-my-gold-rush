@@ -36,7 +36,7 @@ const program = new Command();
 program
   .name('goldrush')
   .description('🥇 GoldRush — 黄金投资研究 Agent')
-  .version('3.0.0');
+  .version('3.1.0');
 
 // P0: 实时金价速查
 program
@@ -62,6 +62,8 @@ program
   .option('--md', '保存报告为 Markdown 格式')
   .option('--smart', '推理门控：低波动日跳过 LLM，复用上一日研判')
   .option('--detail', '输出完整技术明细（默认精简 TL;DR + 仓位）')
+  .option('--quant-fallback', 'LLM 不可用或≥2维超时时自动切换零-LLM 量化模式（默认开启）', true)
+  .option('--no-quant-fallback', '禁用零-LLM 量化兜底模式')
   .action(async (opts) => {
     const horizon = opts.horizon as 'short' | 'mid' | 'all';
     if (!['short', 'mid', 'all'].includes(horizon)) {
@@ -77,6 +79,7 @@ program
         md: opts.md ?? false,
         smart: opts.smart ?? false,
         detail: opts.detail ?? false,
+        quantFallback: opts.quantFallback !== false,
       });
       if (exitCode !== 0) process.exit(exitCode);
     } finally {

@@ -1,0 +1,12 @@
+{
+  "scenario": "bull-trend",
+  "description": "稳步多头趋势 + 实际利率温和下行 + 双分一致",
+  "llmStatus": "ok",
+  "timedOutDimensions": 0,
+  "technical": { "score": 72, "direction": "bullish", "summary": "金价站稳 MA20 与 MA60 上方，趋势结构健康" },
+  "fundamental": { "score": 68, "direction": "bullish", "summary": "美债实际利率回落，美元走弱构成顺风" },
+  "sentiment": { "score": 66, "direction": "bullish", "summary": "央行持续增持，ETF 呈现温和净流入" },
+  "fund": { "valuation": { "level": "medium" } },
+  "rebuttal": { "bearScore": 36, "rebuttalStrength": "weak", "adjustedScore": 67, "bearPoints": [], "bullVulnerabilities": [], "tailRisks": [] },
+  "expected": { "minScore": 62, "maxScore": 74, "quantScore": 69, "actionable": true }
+}

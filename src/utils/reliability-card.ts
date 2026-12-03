@@ -46,6 +46,10 @@ export interface ReliabilityCardInput {
   trackSampleSize?: number | null;
   /** 较昨日差分（抬高日报信息有效性） */
   dayDelta?: Pick<DayDelta, 'skipFineRead' | 'headline' | 'scoreDelta' | 'positionDelta' | 'driverSummary' | 'trackHint'> | null;
+  /** V31-A3: 本次 AI 分析超时的维度数量（>=2 时强制低可信硬封顶 <=45） */
+  timedOutDimensions?: number | null;
+  /** V31-A1/A3: LLM 执行状态 */
+  llmStatus?: 'ok' | 'partial_timeout' | 'quant_fallback' | null;
 }
 
 function clamp(n: number, lo: number, hi: number): number {
@@ -109,7 +113,12 @@ export function buildReliabilityCard(input: ReliabilityCardInput): ReliabilityCa
     if (dual) {
       const d = dual.delta;
       const dStr = d == null ? 'N/A' : `${d > 0 ? '+' : ''}${d}`;
-      if (dual.alignment === 'conflict' || dual.actionPolicy === 'hold_on_conflict') {
+      if (dual.alignment === 'quant_missing' || input.quantScore == null) {
+        p = 8;
+        ok = false;
+        detail = '缺量化分，仅 LLM';
+        warnings.push('缺少可复现量化分');
+      } else if (dual.alignment === 'conflict' || dual.actionPolicy === 'hold_on_conflict') {
         p = 6;
         ok = false;
         detail = `分歧 Δ${dStr} · 仓位受限`;
@@ -124,7 +133,7 @@ export function buildReliabilityCard(input: ReliabilityCardInput): ReliabilityCa
         detail = `对齐良好 Δ${dStr}`;
       }
     } else if (input.quantScore == null) {
-      p = 10;
+      p = 8;
       ok = false;
       detail = '缺量化分，仅 LLM';
       warnings.push('缺少可复现量化分');
@@ -133,7 +142,8 @@ export function buildReliabilityCard(input: ReliabilityCardInput): ReliabilityCa
     points += p;
   }
 
-  // 3) 四维一致性 20%
+  // 3) 四维一致性 20%（V31-A3: 识别 AI 维度超时退化与零 LLM 保底模式，绝不把超时默认 50 分算作 4/4 一致）
+  const timedOutDims = Math.max(0, Math.round(input.timedOutDimensions ?? 0));
   {
     const w = 20;
     weightSum += w;
@@ -141,7 +151,17 @@ export function buildReliabilityCard(input: ReliabilityCardInput): ReliabilityCa
     let p = 10;
     let ok = true;
     let detail = '未计算';
-    if (c) {
+    if (input.llmStatus === 'quant_fallback') {
+      p = 12;
+      ok = false;
+      detail = '零 LLM 量化保底模式（无 AI 四维叙事）';
+      warnings.push('今日 AI 叙事离线，已切换零 LLM 量化 + 中期慢变量保底');
+    } else if (timedOutDims >= 2) {
+      p = 4;
+      ok = false;
+      detail = `AI ${timedOutDims} 个维度超时退化（禁止计作维度一致）`;
+      warnings.push(`AI ${timedOutDims} 个分析维度超时退化，结论仅作低可信参考`);
+    } else if (c) {
       if (c.level === 'strong') {
         p = 20;
         ok = true;
@@ -154,6 +174,12 @@ export function buildReliabilityCard(input: ReliabilityCardInput): ReliabilityCa
         warnings.push('四维度方向分歧');
       }
       detail = c.summary;
+      if (timedOutDims === 1) {
+        p = Math.min(p, 10);
+        ok = false;
+        detail = `${c.summary}（含 1 维超时折减）`;
+        warnings.push('AI 有 1 个分析维度超时，维度一致分已折减');
+      }
     }
     factors.push({ name: '维度一致', ok, detail, weight: w, points: p });
     points += p;
@@ -225,8 +251,13 @@ export function buildReliabilityCard(input: ReliabilityCardInput): ReliabilityCa
     points += p;
   }
 
-  // 归一到 0–100（权重合计 100）
-  const score = Math.round(clamp((points / Math.max(weightSum, 1)) * 100, 0, 100));
+  // 归一到 0–100（权重合计 100），并施加 V31-A3 异常态诚实硬封顶
+  let score = Math.round(clamp((points / Math.max(weightSum, 1)) * 100, 0, 100));
+  if (timedOutDims >= 2) {
+    score = Math.min(score, 45);
+  } else if (input.llmStatus === 'quant_fallback') {
+    score = Math.min(score, 68);
+  }
 
   // 评分区间半宽：可信度越低区间越宽
   let half = 4;
@@ -235,6 +266,7 @@ export function buildReliabilityCard(input: ReliabilityCardInput): ReliabilityCa
   else if (score < 70) half = 6;
   else half = 4;
   if (input.dataGate && !input.dataGate.actionable) half = Math.max(half, 12);
+  if (timedOutDims >= 2) half = Math.max(half, 10);
   if (input.dual?.actionPolicy === 'hold_on_conflict') half = Math.max(half, 8);
 
   const center = Math.round(input.llmScore);

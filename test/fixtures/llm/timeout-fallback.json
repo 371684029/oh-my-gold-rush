@@ -1,0 +1,12 @@
+{
+  "scenario": "timeout-fallback",
+  "description": "LLM ≥2 维超时触发零-LLM 量化兜底与可信度/仓位硬封顶",
+  "llmStatus": "quant_fallback",
+  "timedOutDimensions": 3,
+  "technical": { "score": 50, "direction": "neutral", "summary": "超时降级" },
+  "fundamental": { "score": 50, "direction": "neutral", "summary": "超时降级" },
+  "sentiment": { "score": 50, "direction": "neutral", "summary": "超时降级" },
+  "fund": { "valuation": { "level": "medium" } },
+  "rebuttal": { "bearScore": 50, "rebuttalStrength": "weak", "adjustedScore": 50, "bearPoints": [], "bullVulnerabilities": [], "tailRisks": [] },
+  "expected": { "maxReliabilityScore": 45, "maxPositionTargetPct": 40 }
+}

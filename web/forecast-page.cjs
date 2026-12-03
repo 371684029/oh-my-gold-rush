@@ -3422,6 +3422,12 @@ ${baseCss}
         '<li>' + escHtml(sig) + '</li>'
       ).join('');
 
+      const tensionHtml = pe.macroTensionNote
+        ? '<div class="fc-pe-tension" style="margin:12px 0;padding:10px 14px;border-radius:10px;background:rgba(180,83,9,0.08);border:0.5px solid rgba(180,83,9,0.22);font-size:12.5px;line-height:1.65;color:#78350f;">' +
+            '<strong>💡 通胀双刃剑拆解：</strong>' + escHtml(pe.macroTensionNote) +
+          '</div>'
+        : '';
+
       box.innerHTML =
         '<div class="fc-pe-head">' +
           '<h3 class="fc-pe-title">白话解读：为什么这样预测？</h3>' +
@@ -3439,6 +3445,7 @@ ${baseCss}
             '<ul class="fc-pe-list">' + bearHtml + '</ul>' +
           '</div>' +
         '</div>' +
+        tensionHtml +
         '<div class="fc-pe-wallet">' +
           '<div class="fc-pe-wallet-title">' + escHtml(w.title || '假如投入 1 万元的直观测算') + '</div>' +
           '<div class="fc-pe-wallet-grid">' +

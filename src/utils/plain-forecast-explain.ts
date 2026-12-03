@@ -24,6 +24,8 @@ export interface PlainForecastExplanation {
     rangeText: string;
     drawdownText: string;
   };
+  /** 宏观张力提示：当高通胀与高实际利率/强美元并存时，拆解短期抽水压制 vs 长期抗通胀托底 */
+  macroTensionNote?: string | null;
   /** 自动纠偏说明（观测历史误差后做了什么调整） */
   autoCalNote: string;
   /** 什么时候这张预测图会作废 */
@@ -220,8 +222,8 @@ export function buildPlainForecastExplanation(input: PlainExplainInput): PlainFo
 
     if (input.cpiYoY != null && Number.isFinite(input.cpiYoY) && input.cpiYoY >= 2.8) {
       bullishDrivers.push({
-        title: `物价通胀仍有黏性（美国 CPI 约 ${round(input.cpiYoY, 1)}%）`,
-        plainText: '物价涨得偏快时，全球央行和个人投资者更愿意配置黄金来对抗现金缩水。',
+        title: `物价通胀仍有黏性（美国 CPI 约 ${round(input.cpiYoY, 1)}%）：短期抽水、长期托底`,
+        plainText: '物价偏高其实是把双刃剑：短期会迫使美联储推迟降息甚至维持高利率、推高美元和美债利息，对金价形成“抽水”压制（见右侧风险）；但拉长到 1～5 年，通胀持续稀释纸币购买力，央行与长期资金仍会配置黄金保值。真正决定方向的是“名义利率 − 通胀”后的真实利率。',
       });
     }
 
@@ -287,11 +289,24 @@ export function buildPlainForecastExplanation(input: PlainExplainInput): PlainFo
         '突发重大地缘冲突或金融黑天鹅事件会直接突破历史常规波动带，此时应以风控减仓或定投为主，不盲目追涨杀跌。',
       ];
 
+  // v3.1 X2: 当高 CPI 与高实际利率/强美元同屏出现时，给出直观的“通胀双刃剑”拆解条
+  let macroTensionNote: string | null = null;
+  const highCpi = input.cpiYoY != null && Number.isFinite(input.cpiYoY) && input.cpiYoY >= 2.8;
+  const highTips = input.tips != null && Number.isFinite(input.tips) && input.tips >= 2.0;
+  const strongDxy = input.dxy != null && Number.isFinite(input.dxy) && input.dxy >= 104.5;
+  if (highCpi && (highTips || strongDxy)) {
+    const pressureBits: string[] = [];
+    if (highTips) pressureBits.push(`国债真实利率 ${round(input.tips!, 2)}%`);
+    if (strongDxy) pressureBits.push(`美元指数 ${round(input.dxy!, 1)}`);
+    macroTensionNote = `怎么理解“通胀偏高（CPI ${round(input.cpiYoY!, 1)}%）”同时伴随“${pressureBits.join('、')}”？短期看，物价降不下去会迫使美联储维持高利率、造成美元抽水，所以右侧会压制短线金价；但拉长到 1～5 年，高物价不断侵蚀纸币购买力，只要美联储最终扛不住经济压力转入降息周期，真实利率回落就会释放黄金的长期抗通胀托底效应。`;
+  }
+
   return {
     headline,
     chartGuide,
     bullishDrivers: bullishDrivers.slice(0, 3),
     bearishRisks: bearishRisks.slice(0, 3),
+    macroTensionNote,
     walletExample,
     autoCalNote,
     watchSignals,

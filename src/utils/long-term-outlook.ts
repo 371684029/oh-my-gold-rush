@@ -244,22 +244,44 @@ function dcaAdvice(
   return '维持基础定投，少择时';
 }
 
+/** 标点感知截断：优先在句末/分句标点处收尾，杜绝“持有黄；”式半截词 */
+export function truncateCleanSentence(text: string | null | undefined, maxLen: number): string {
+  const s = String(text ?? '').replace(/\s+/g, ' ').trim();
+  if (!s) return '';
+  if (s.length <= maxLen) return s;
+  const head = s.slice(0, maxLen);
+  const punctIdx = Math.max(
+    head.lastIndexOf('。'),
+    head.lastIndexOf('；'),
+    head.lastIndexOf('！'),
+    head.lastIndexOf('？'),
+    head.lastIndexOf('，'),
+    head.lastIndexOf('、'),
+    head.lastIndexOf('.'),
+    head.lastIndexOf(';'),
+  );
+  if (punctIdx >= Math.floor(maxLen * 0.55)) {
+    return head.slice(0, punctIdx).replace(/[，、；：]+$/, '') + '…';
+  }
+  return head.replace(/[，、；：。]+$/, '') + '…';
+}
+
 function pickDrivers(input: LongTermOutlookInput, years: LongTermHorizonYears): string[] {
   const drivers: string[] = [];
   drivers.push(`宏观阶段：${input.macroRegime.label}`);
   if (input.fundamental.dollarIndexEffect) {
-    drivers.push(`美元/利率逻辑：${input.fundamental.dollarIndexEffect.slice(0, 40)}`);
+    drivers.push(`美元/利率逻辑：${truncateCleanSentence(input.fundamental.dollarIndexEffect, 44)}`);
   }
   if (input.fundamental.interestRateEffect) {
-    drivers.push(`利率：${input.fundamental.interestRateEffect.slice(0, 36)}`);
+    drivers.push(`利率：${truncateCleanSentence(input.fundamental.interestRateEffect, 40)}`);
   }
   if (years >= 3 && input.sentiment.centralBanks) {
-    drivers.push(`央行储备：${input.sentiment.centralBanks.slice(0, 40)}`);
+    drivers.push(`央行储备：${truncateCleanSentence(input.sentiment.centralBanks, 44)}`);
   } else if (input.sentiment.centralBanks) {
-    drivers.push(`官方买盘：${input.sentiment.centralBanks.slice(0, 36)}`);
+    drivers.push(`官方买盘：${truncateCleanSentence(input.sentiment.centralBanks, 40)}`);
   }
   if (years === 1 && input.technical.summary) {
-    drivers.push(`近端技术（次要）：${input.technical.summary.slice(0, 32)}`);
+    drivers.push(`近端技术（次要）：${truncateCleanSentence(input.technical.summary, 36)}`);
   }
   if (years >= 3) {
     drivers.push('慢变量主导：弱化当日综合分与强反驳对多年档的绑架');
@@ -278,7 +300,7 @@ function pickRisks(input: LongTermOutlookInput, years: LongTermHorizonYears): st
   // 多年少堆砌当日反驳金句
   if (years === 1) {
     for (const p of (input.rebuttal.bearPoints ?? []).slice(0, 1)) {
-      risks.push(p.point.slice(0, 48));
+      risks.push(truncateCleanSentence(p.point, 52));
     }
   } else {
     risks.push('政策与地缘路径高度不确定，历史分位不能外推未来');

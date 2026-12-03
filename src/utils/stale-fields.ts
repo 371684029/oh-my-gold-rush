@@ -5,7 +5,7 @@ import {
   GOLD_STALE_RED_HOURS,
   GOLD_STALE_YELLOW_HOURS,
   OPTIONAL_STALE_YELLOW_DAYS,
-} from './data-quality-gate.js';
+} from './stale-thresholds.js';
 
 function parseDate(v: unknown): Date | null {
   if (v instanceof Date) return Number.isNaN(v.getTime()) ? null : v;

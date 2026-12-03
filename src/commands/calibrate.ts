@@ -218,7 +218,7 @@ export async function calibrateCommand(options: CalibrateOptions): Promise<void>
 
   // 双打分：方向命中 + 冲突日
   const dualHits = repo.computeDualTrackHitStats(options.days);
-  console.log(`\n  ⚖️ 双打分健全性（5 日方向命中；>55 预测涨，<45 预测跌）\n`);
+  console.log(`\n  ⚖️ 双打分健全性（5 日方向命中；≥58 预测涨，≤42 预测跌）\n`);
   const llmRate = dualHits.llmTotal > 0
     ? `${(dualHits.llmHits / dualHits.llmTotal * 100).toFixed(0)}% (${dualHits.llmHits}/${dualHits.llmTotal})`
     : 'N/A';

@@ -23,16 +23,16 @@ git pull --rebase >> "$LOG_FILE" 2>&1 || true
 echo "[$(date '+%Y-%m-%d %H:%M:%S')] 编译..." >> "$LOG_FILE" 2>&1
 npm run build >> "$LOG_FILE" 2>&1
 
-# 运行分析（失败时仍继续告警流程）
+# 运行分析（v3.1 A1: 默认开启 --quant-fallback，LLM 离线或超时时自动用零 LLM 量化+中期慢变量保底出日报）
 set +e
-node "$PROJECT_DIR/dist/index.js" analysis --md >> "$LOG_FILE" 2>&1
+node "$PROJECT_DIR/dist/index.js" analysis --md --quant-fallback >> "$LOG_FILE" 2>&1
 EXIT_CODE=$?
 set -e
 
 # 产出主力监测日报（纯本地计算，秒级）
 node "$PROJECT_DIR/dist/index.js" flow --md >> "$LOG_FILE" 2>&1 || true
 
-# v2.9: AI 日报落盘后立即冻结写入不可篡改预测封板快照（Append-Only）
+# v2.9/v3.1: 日报落盘后立即冻结写入不可篡改预测封板快照（Append-Only）
 node "$PROJECT_DIR/dist/index.js" forecast --seal --type ai >> "$LOG_FILE" 2>&1 || true
 
 if [ $EXIT_CODE -eq 0 ]; then

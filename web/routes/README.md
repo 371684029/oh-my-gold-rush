@@ -1,11 +1,11 @@
-# Web 路由拆分（v2.9 E3）
+# Web Routes (`web/routes/`)
 
-`server.cjs` 仍为主 HTTP 入口；下列模块已抽离：
+HTTP 路由从 `server.cjs` 拆分而来，按业务域划分为三个独立模块，避免单文件巨无霸：
 
-| 模块 | 职责 |
-|------|------|
-| `web/home-hero-extras.cjs` | 首页 hero stale / regime 色点 |
-| `web/report-meta.cjs` | meta sidecar 读取 |
-| `web/report-extract.cjs` | MD 回落解析 |
+| 模块 | 职责 | 路由 |
+|------|------|------|
+| `reliability-routes.cjs` | 系统可靠性体检页与实时 JSON API | `/reliability`, `/api/system-reliability` |
+| `forecast-routes.cjs` | 黄金走势预测页、行情刷新、实盘封板与自学习审计 API | `/forecast`, `/api/forecast*`, `/api/market-sync` |
+| `docs-routes.cjs` | 首页报告列表、Markdown 文章渲染与 `docs/` 静态文件服务 | `/`, `/index.html`, `/*.md`, 静态资源 |
 
-后续可将 `server.cjs` 内 `createServer` 按 `/` / `/article` / `/forecast` 拆入本目录，**禁止**复制 `decision-thresholds` / `forward-return` 阈值。
+所有路由均接收统一的 `routeCtx`，返回 `true` 表示已处理响应。
