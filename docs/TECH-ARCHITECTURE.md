@@ -2,7 +2,7 @@
 
 > **适用版本**：`v3.1.0`（2026-12）  
 > **文档定位**：面向开发者与运维者，清晰讲透 GoldRush 的整体架构、模块职责、数据存储、单源同步机制、CLI 命令、Web 路由与日常运维。  
-> **延伸导航**：[📖 总索引](./INDEX.md) · [🧭 使用指南](./USER-GUIDE.md) · [🧠 原理篇](./PRINCIPLES.md) · [📜 版本篇](./VERSIONS.md)
+> **延伸导航**：[📖 总索引](./INDEX.md) · [🗺️ 图解手册](./DIAGRAMS.md) · [🧭 使用指南](./USER-GUIDE.md) · [🧠 原理篇](./PRINCIPLES.md) · [📜 版本篇](./VERSIONS.md)
 
 ---
 
@@ -43,6 +43,28 @@ GoldRush 是一套**双形态本地系统**：一边是用 TypeScript 写的 **C
 │     · market-data/feedback-ledger.jsonl（自学习参数调整与药效台账）          │
 └────────────────────────────────────────────────────────────────────────────┘
 ```
+
+```mermaid
+flowchart TB
+    classDef ext fill:#eef2ff,stroke:#4f46e5,color:#1e1b4b
+    classDef cli fill:#ecfdf5,stroke:#059669,color:#064e3b
+    classDef web fill:#fffbeb,stroke:#d97706,color:#78350f
+    classDef sync fill:#f3e8ff,stroke:#7c3aed,color:#3b0764
+    classDef store fill:#f1f5f9,stroke:#475569,color:#0f172a
+
+    EXT["外部数据源与引擎<br/>直连锚定(gold-api/新浪/Yahoo/LBMA/FRED/CFTC/东财) · Tavily · opencode CLI"]:::ext
+    CLI["CLI 引擎（src/ · 159 TS ESM）<br/>src/index.ts(16命令) · agents · data · indicators · utils"]:::cli
+    SYNC["单源同步桥 scripts/sync-web-cjs.mjs<br/>23 份 TS→CJS 自动镜像 + require() 断链审计"]:::sync
+    WEB["Web 报告与预测站（server.cjs :3000 · 45 CJS）<br/>routes(docs/forecast/reliability) · forecast-engine · market-sync"]:::web
+    STORE[("双写持久化层<br/>SQLite(6表 WAL) + docs/(.md/.meta.json/stats/5Y日线/26年月线/封板账本)")]:::store
+
+    EXT --> CLI & WEB
+    CLI -. "npm run sync:web" .-> SYNC -. "镜像同步" .-> WEB
+    CLI --> STORE
+    WEB <--> STORE
+```
+
+> 完整 9 张全景矢量图（含四层职责图、全仓模块依赖图、核心主链路导读图与金融原理图）见 **[🗺️ 全景图解手册（DIAGRAMS.md）](./DIAGRAMS.md)**。
 
 ### 为什么坚持「四层架构」？
 
@@ -88,6 +110,33 @@ goldrush/
 ├── tsconfig.json               # 生产构建配置（仅编译 src/ → dist/）
 └── tsconfig.test.json          # 测试类型校验配置（同时校验 src/ + test/，防 fixture 漂移）
 ```
+
+### 核心主链路代码导读图（从入口一路跟到落盘）
+
+```mermaid
+flowchart LR
+    classDef cli fill:#ecfdf5,stroke:#059669,color:#064e3b
+    classDef web fill:#fffbeb,stroke:#d97706,color:#78350f
+    classDef gate fill:#fef2f2,stroke:#dc2626,color:#7f1d1d
+    classDef out fill:#eef2ff,stroke:#4f46e5,color:#1e1b4b
+
+    subgraph A["CLI 日报主线（goldrush analysis --md）"]
+        A1["commands/analysis.ts"]:::cli --> A2["data/price-provider<br/>+ live-anchors"]:::cli
+        A2 --> A3["agents/data-collector<br/>→ validator"]:::cli
+        A3 --> A4["indicators/quant-score<br/>+ agents(4维+反驳)"]:::cli
+        A4 --> A5["commands/analysis-overlays<br/>(门禁·双分·仓位·可信度)"]:::gate
+        A5 --> A6["analysis-md-export<br/>+ ReportsRepo.updateFinal"]:::out
+    end
+
+    subgraph B["Web 预测主线（GET /forecast）"]
+        B1["routes/forecast-routes.cjs"]:::web --> B2["market-sync.cjs<br/>→ forecast-data.cjs"]:::web
+        B2 --> B3["forecast-engine(5/20/60D)<br/>+ forecast-longterm(1/2/5Y)"]:::web
+        B3 --> B4["fhs-math + auto-calibration<br/>+ prob-calibration（镜像）"]:::gate
+        B4 --> B5["forecast-scorecard<br/>+ plain-forecast-explain<br/>→ forecast-page.cjs"]:::out
+    end
+```
+
+> 更多按目标切入的「5 条源码速读路线」与全仓模块依赖图，请见 [🗺️ 图解手册 §二（代码导读图）](./DIAGRAMS.md#二代码导读图)。
 
 ---
 

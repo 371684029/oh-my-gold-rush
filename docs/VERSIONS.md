@@ -2,7 +2,7 @@
 
 > **当前版本**：`v3.1.0`（2026-12）  
 > **文档定位**：按时间线讲清 GoldRush 从“单次 AI 看金价脚本”进化为“可审计、能自愈的黄金定投决策系统”的全过程。  
-> **延伸导航**：[📖 总索引](./INDEX.md) · [🧭 使用指南](./USER-GUIDE.md) · [🧠 原理篇](./PRINCIPLES.md) · [🛠️ 技术篇](./TECH-ARCHITECTURE.md)
+> **延伸导航**：[📖 总索引](./INDEX.md) · [🗺️ 图解手册](./DIAGRAMS.md) · [🧭 使用指南](./USER-GUIDE.md) · [🧠 原理篇](./PRINCIPLES.md) · [🛠️ 技术篇](./TECH-ARCHITECTURE.md)
 
 ---
 

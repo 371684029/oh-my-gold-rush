@@ -546,10 +546,11 @@ npm test
 
 ## 文档中心（按用途直达）
 
-全仓文档已整理为 **四大核心主文档** 与统一总索引 **[docs/INDEX.md](./docs/INDEX.md)**：
+全仓文档已整理为 **核心主文档**、**全景图解手册** 与统一总索引 **[docs/INDEX.md](./docs/INDEX.md)**：
 
 | 类别 | 核心主文档 | 内容说明 |
 |------|-----------|---------|
+| **🗺️ 图解篇** | [docs/DIAGRAMS.md](./docs/DIAGRAMS.md) | **9 张 Mermaid 全景图**（项目架构图、四层职责图、代码导读图、金融原理与风控闭环图） |
 | **🧭 使用篇** | [docs/USER-GUIDE.md](./docs/USER-GUIDE.md) | 面向支付宝/ETF 黄金定投者的 **3 分钟上手指南**（30 秒决策卡、双打分、三周期、预测图、可靠性体检） |
 | **🧠 原理篇** | [docs/PRINCIPLES.md](./docs/PRINCIPLES.md) | **核心方法论与决策原理**（先锚定后搜索、双打分、八维正交、通胀双刃剑、防钓鱼、对数 FHS 与风控自证） |
 | **🛠️ 技术篇** | [docs/TECH-ARCHITECTURE.md](./docs/TECH-ARCHITECTURE.md) | **v3.1.0 技术架构与工程手册**（模块全景、23 份单源同步、16 个 CLI 命令、三大 Web 路由域与双脚本运维） |
