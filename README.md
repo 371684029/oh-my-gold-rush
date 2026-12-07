@@ -544,53 +544,48 @@ npm test
 
 ---
 
-## 文档
+## 文档中心（按用途直达）
 
-| 文档 | 内容 |
-|------|------|
-| [docs/DUAL-SCORE.md](./docs/DUAL-SCORE.md) | **双打分机制**（冲突规则、分轨校准、因子） |
-| [docs/HORIZONS.md](./docs/HORIZONS.md) | **短/中/长三期尺度**（中期慢变量、命中分轨） |
-| [docs/DECISION-QUALITY.md](./docs/DECISION-QUALITY.md) | **2026-07 决策质量待办总清单**（改分/命中/Web 先读） |
-| [docs/LONG-TERM-OUTLOOK.md](./docs/LONG-TERM-OUTLOOK.md) | **1/3/5 年长期档**（慢变量、配置向、防吓人区间） |
-| [docs/POSITION-AND-TRACK.md](./docs/POSITION-AND-TRACK.md) | **仓位推荐 + 历史预测对错**（Web 统计面板） |
-| [docs/RELIABILITY.md](./docs/RELIABILITY.md) | **可信度一览 / 评分区间 / 搜索原文存档** |
-| [docs/ROADMAP-FINENG.md](./docs/ROADMAP-FINENG.md) | **金融工程 + 业界借鉴后续包**（仓位 v2 / MaxDD / IC…） |
-| [docs/OPTIMIZATION-2026-11.md](./docs/OPTIMIZATION-2026-11.md) | **2026-11 审计轮**（三轴可优化项清单：准确性/数据/收益风险） |
-| [docs/DATA-QUALITY.md](./docs/DATA-QUALITY.md) | **数据质量**（零价/门禁/锚定/Web 色点） |
-| [docs/FORECAST-CHART-GUIDE.md](./docs/FORECAST-CHART-GUIDE.md) | **走势预测图**（`/forecast` 数据血缘、算法、局限与用法） |
-| [docs/REPO-ARTIFACTS.md](./docs/REPO-ARTIFACTS.md) | **仓库产物**（日报入库策略、`search-raw` 忽略说明） |
-| [docs/PLAN-V2.9-NEXT.md](./docs/PLAN-V2.9-NEXT.md) | **v2.9 规划与落地对照** |
-| [docs/PLAN-V3.0-NEXT.md](./docs/PLAN-V3.0-NEXT.md) | **v3.0 规划**（数据准确、预测对齐、可靠性闭环） |
-| [docs/FLOW-PLAN.md](./docs/FLOW-PLAN.md) | 主力动向监测设计规划 |
-| [docs/OPTIMIZATION.md](./docs/OPTIMIZATION.md) | 优化路线图（五维度 + 完成状态；链到 FINENG） |
-| [AGENTS.md](./AGENTS.md) | 开发/运维约定（硬规则、出站源） |
-| [IMPROVEMENTS.md](./IMPROVEMENTS.md) | 多轮体检与修复存档 |
-| [CORRECTNESS-SPEC.md](./CORRECTNESS-SPEC.md) | 正确率与风险暴露规范 |
-| [ARCHITECTURE.md](./ARCHITECTURE.md) | 架构决策记录 |
-| [PLAN.md](./PLAN.md) | 完整项目规划（偏早期） |
-| [METHODOLOGY-DEEP-DIVE.md](./METHODOLOGY-DEEP-DIVE.md) | 金融 AI 方法论 |
-| [PARADIGMS.md](./PARADIGMS.md) | 金融 Agent 范式参考 |
+全仓文档已整理为 **四大核心主文档** 与统一总索引 **[docs/INDEX.md](./docs/INDEX.md)**：
+
+| 类别 | 核心主文档 | 内容说明 |
+|------|-----------|---------|
+| **🧭 使用篇** | [docs/USER-GUIDE.md](./docs/USER-GUIDE.md) | 面向支付宝/ETF 黄金定投者的 **3 分钟上手指南**（30 秒决策卡、双打分、三周期、预测图、可靠性体检） |
+| **🧠 原理篇** | [docs/PRINCIPLES.md](./docs/PRINCIPLES.md) | **核心方法论与决策原理**（先锚定后搜索、双打分、八维正交、通胀双刃剑、防钓鱼、对数 FHS 与风控自证） |
+| **🛠️ 技术篇** | [docs/TECH-ARCHITECTURE.md](./docs/TECH-ARCHITECTURE.md) | **v3.1.0 技术架构与工程手册**（模块全景、23 份单源同步、16 个 CLI 命令、三大 Web 路由域与双脚本运维） |
+| **📜 版本篇** | [docs/VERSIONS.md](./docs/VERSIONS.md) | **v1.x → v3.1.0 完整版本演进与变更总览**（含每代核心价值与详细规划文档链接） |
+| **📖 总导航** | [docs/INDEX.md](./docs/INDEX.md) | 全部专题文档、数据质量红线、历史规划与早期研究归档一览 |
+
+常用专题直达：[走势预测图指南](./docs/FORECAST-CHART-GUIDE.md) · [双打分机制](./docs/DUAL-SCORE.md) · [三个时间尺度](./docs/HORIZONS.md) · [数据质量硬规则](./docs/DATA-QUALITY.md) · [决策质量总清单](./docs/DECISION-QUALITY.md) · [仓库产物规范](./docs/REPO-ARTIFACTS.md) · [开发运维红线](./AGENTS.md)
 
 ---
 
 ## 版本记录
 
+完整时间线见 **[docs/VERSIONS.md](./docs/VERSIONS.md)**，近三版要点：
+
+### v3.1.0（2026-12，当前版本）
+
+- **预测止血与自愈**：新增体制收缩去漂移（`computeRegimeShrunkDrift`）、72% 同向门控、渐进体制混合（20%–55%）、下跌左尾棘轮与药效自动熔断（`safe_fallback`）；实测 `/reliability` 预测校准 `14/25 → 19/25`（漂移红灯→健康，5D 方向 `25.0% → 55.6%`，20D 方向 `14.3% → 44.4%`）
+- **链路不断更**：默认 `--quant-fallback` 零 LLM 量化保底日报；独立零 AI 收盘封板守护脚本 `scripts/daily-seal.sh`；AI 超时 ≥ 2 维强制可信度 `≤ 45`、仓位 `≤ 40%`
+- **可读性与工程加固**：通胀“短期抽水 vs 长期托底”双刃剑拆解；波动自适应 SNR 方向弃权带与出方向占比；日报 30 秒极简决策卡与首页实盘主参考提示；拆出 `web/routes/docs-routes.cjs` 并在 `sync:web:check` 增加本地 `require()` 断链审计
+- 规划全文：`docs/PLAN-V3.1-NEXT.md`
+
 ### v3.0.0（2026-12）
 
-- 数据：**Snippet 对账** 进黄档门禁 + meta `snippetAudit`；`sync-market --check` DB↔jsonl 对账
+- 数据：**Snippet 对账** 进黄档门禁 + meta `snippetAudit`；`sync-market --check` DB↔jsonl 对账；零 LLM 探针 `goldrush probe`
 - 预测：meta **`pathForecastMismatch`**（path vs `/forecast` 5D P50）；页上 **dataSource / priceSource / N_eff**
-- 可靠性：冷启动封顶 **40** 分；阈值见 `system-reliability-thresholds.ts`
+- 可靠性：新增 `/reliability` 体检页与冷启动封顶 **40** 分；阈值见 `system-reliability-thresholds.ts`
 - 工程：`analysis-md-export` 单一写出；`REPO-ARTIFACTS` 定稿 jsonl/封板入库
 - 规划全文：`docs/PLAN-V3.0-NEXT.md`
 
 ### v2.9.0（2026-12）
 
 - CI：`lint` + `test` + `sync:web:check`；PR 模板
-- LLM：`llm-backend` + `GOLDRUSH_OPENCODE_BIN`；`analysis --detail` 默认精简输出
+- 封板与反馈：`forecast-snapshots.jsonl` 不可篡改封板、`feedback-ledger.jsonl` 与四维成绩单
 - 决策：情景概率气候学收缩；`calibrate --walk-forward-apply-offset`；digest 纸面权益摘要
-- 数据：`snippet-price-audit`、`price-provider` 瀑布
-- Web：meta `staleFields`、首页 hero regime/stale
-- 规划全文：`docs/PLAN-V2.9-NEXT.md` · 下一版：**`docs/PLAN-V3.0-NEXT.md`**（数据准确 / 预测对齐 / 可靠性）
+- 数据：`snippet-price-audit`、`price-provider` 瀑布；Web meta `staleFields`、首页 hero regime/stale
+- 规划全文：`docs/PLAN-V2.9-NEXT.md`
 
 **日报产物**：`docs/goldrush-analysis-*.md` / `.meta.json` 与 flow 日报**应入库**供回测与 Web 对齐（见 `docs/REPO-ARTIFACTS.md`）；仅 `docs/search-raw/` 默认忽略。
 
