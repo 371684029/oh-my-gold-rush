@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "lastSyncedAt": "2026-12-10T05:47:12.967Z",
+  "lastSyncedAt": "2026-12-10T06:21:11.437Z",
   "lastMode": "incremental",
   "dateRange": {
     "from": "2021-12-10",
@@ -22,13 +22,13 @@
     "monthly25y": "ok"
   },
   "liveQuotes": {
-    "xauUsd": 3783.7,
-    "hfGcUsd": 3799.45,
-    "anchorDiffPct": 0.42,
-    "shanghaiCny": 811.5,
-    "usdCny": 6.671,
+    "xauUsd": 3773.81,
+    "hfGcUsd": 3795.26,
+    "anchorDiffPct": 0.57,
+    "shanghaiCny": 810.3,
+    "usdCny": 6.6711,
     "etf518880": 7.7,
-    "updatedAt": "2026-12-10T05:46:37Z"
+    "updatedAt": "2026-12-10T06:20:37Z"
   },
   "obsDates": {
     "gold": "2026-12-10",
