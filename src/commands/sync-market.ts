@@ -6,6 +6,7 @@ import { createRequire } from 'node:module';
 import { getDb, closeDb } from '../db/index.js';
 import { reconcileGoldPrices } from '../utils/market-reconcile.js';
 import { buildPredictionTrackStats, savePredictionTrackJson } from '../utils/prediction-track.js';
+import { hydrateLedgers, exportLedgers } from '../utils/report-ledger.js';
 
 const require = createRequire(import.meta.url);
 
@@ -36,10 +37,36 @@ export interface SyncMarketOptions {
   full?: boolean;
   json?: boolean;
   check?: boolean;
+  ledgerOnly?: boolean;
 }
 
 export async function syncMarketCommand(opts: SyncMarketOptions = {}): Promise<number> {
   const docsDir = path.resolve(process.cwd(), 'docs');
+
+  if (opts.ledgerOnly) {
+    // 纯本地：不拉网，只做「Git 账本 → SQLite」回灌与「SQLite → Git 账本」导出。
+    // 用途：新机器初始化、账本格式升级后重排、CI 校验。
+    try {
+      const db = getDb();
+      const hydrated = hydrateLedgers(db, docsDir);
+      const exported = exportLedgers(db, docsDir);
+      const result = { hydrated, exported };
+      if (opts.json) {
+        console.log(JSON.stringify(result, null, 2));
+        return 0;
+      }
+      console.log(chalk.cyan(`🗂️ 账本同步完成（无出站网络）`));
+      console.log(chalk.gray(`   回灌: 报告 ${hydrated.reports.inserted} 行（跳过 ${hydrated.reports.skipped}）· 主力 ${hydrated.flows.inserted} 行（跳过 ${hydrated.flows.skipped}）`));
+      console.log(chalk.gray(`   导出: ${exported.reports.filePath}（${exported.reports.rows} 行）`));
+      console.log(chalk.gray(`         ${exported.flows.filePath}（${exported.flows.rows} 行）`));
+      return 0;
+    } catch (err) {
+      console.error(chalk.red(`❌ 账本同步失败: ${err instanceof Error ? err.message : err}`));
+      return 1;
+    } finally {
+      try { closeDb(); } catch { /* ignore */ }
+    }
+  }
 
   if (opts.check) {
     const report = reconcileGoldPrices(getDb(), docsDir);
@@ -106,9 +133,16 @@ export async function syncMarketCommand(opts: SyncMarketOptions = {}): Promise<n
   // v3.1 C2: 行情同步完成后纯本地自动刷新 docs/goldrush-stats-latest.json（无需依赖 LLM）
   try {
     const db = getDb();
+    // 先回灌 Git 账本，再算统计，否则新机器上「历史预测对错」永远为空
+    const ledger = hydrateLedgers(db, docsDir);
+    if (ledger.reports.inserted > 0 || ledger.flows.inserted > 0) {
+      console.log(chalk.gray(`   🗂️ 账本回灌: 报告 ${ledger.reports.inserted} 行 · 主力 ${ledger.flows.inserted} 行`));
+    }
     const stats = buildPredictionTrackStats(db, 90, 5);
     const statsPath = savePredictionTrackJson(stats, docsDir);
     console.log(chalk.gray(`   📊 预测对账统计已自动刷新: ${statsPath}（LLM 5D ${stats.llm.hitRate ?? '—'}% · 量化 5D ${stats.quant.hitRate ?? '—'}%）`));
+    const exported = exportLedgers(db, docsDir);
+    console.log(chalk.gray(`   🗂️ 数据账本已更新: ${exported.reports.rows} 条报告 · ${exported.flows.rows} 条主力周度`));
   } catch { /* non-blocking if DB absent */ } finally {
     try { closeDb(); } catch { /* ignore */ }
   }

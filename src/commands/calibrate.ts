@@ -4,6 +4,7 @@ import { getDb } from '../db/index.js';
 import { CalibrationRepo } from '../db/calibration.js';
 import { ReportsRepo } from '../db/reports.js';
 import { GoldPricesRepo } from '../db/gold-prices.js';
+import { hydrateLedgers } from '../utils/report-ledger.js';
 import {
   buildCalibrationTearsheet,
   formatTearsheetConsole,
@@ -44,6 +45,16 @@ export async function calibrateCommand(options: CalibrateOptions): Promise<void>
   const repo = new CalibrationRepo(db);
   const pricesRepo = new GoldPricesRepo(db);
   const reportsRepo = new ReportsRepo(db);
+
+  // 新机器 / 清库后：先用 Git 账本回灌历史报告，否则回测样本直接是 0
+  try {
+    const ledger = hydrateLedgers(db);
+    if (ledger.reports.inserted > 0) {
+      console.log(chalk.gray(`  🗂️ 已从 Git 账本回灌 ${ledger.reports.inserted} 条历史报告`));
+    }
+  } catch (err) {
+    console.warn(chalk.yellow(`  ⚠️ 账本回灌失败: ${err instanceof Error ? err.message : err}`));
+  }
 
   // 自动回填
   const filled = repo.backfillPending();

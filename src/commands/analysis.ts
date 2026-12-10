@@ -24,6 +24,7 @@ import {
 import { findSimilarPatterns } from '../utils/scenario-similarity.js';
 import { buildRunManifest, saveRunManifest, wrapAnalysisOutputV1 } from '../utils/run-manifest.js';
 import { getDb } from '../db/index.js';
+import { hydrateLedgers, exportLedgers } from '../utils/report-ledger.js';
 import { ScenarioFeaturesRepo } from '../db/scenario-features.js';
 import { ReportsRepo } from '../db/reports.js';
 import { forwardFillCloses, latestDeviationFromMA, pickMacroSeries } from '../utils/price-series.js';
@@ -125,6 +126,15 @@ export async function analysisCommand(options: {
   // Step 0: 自动补齐历史金价（Yahoo GC=F，无需 Tavily）
   console.log('  📜 Step 0: 补齐历史金价 (60 天)...');
   const priceRepo = new GoldPricesRepo(getDb());
+  // 新机器 / 清库后：先用 Git 账本回灌历史报告与主力周度，昨日 Δ 与历史统计才有样本
+  try {
+    const ledger = hydrateLedgers(getDb());
+    if (ledger.reports.inserted > 0 || ledger.flows.inserted > 0) {
+      console.log(`  🗂️ 已从 Git 账本回灌 ${ledger.reports.inserted} 条历史报告 / ${ledger.flows.inserted} 条主力周度`);
+    }
+  } catch (err) {
+    console.warn(`  ⚠️ 账本回灌失败: ${err instanceof Error ? err.message : err}`);
+  }
   try {
     const hist = await ensureGoldPriceHistory(priceRepo, 60);
     if (hist.filled > 0) {
@@ -795,6 +805,14 @@ export async function analysisCommand(options: {
         midTermScore: midTermOutlook?.score ?? null,
       });
     } catch { /* 落库失败不应中断报告输出 */ }
+  }
+
+  // 数据账本：把本机评分/主力周度导出为 Git 快照（新机器回灌后 calibrate / diff 才有样本）
+  try {
+    const ledger = exportLedgers(db);
+    console.log(`  🗂️ 数据账本已更新: ${ledger.reports.rows} 条报告 · ${ledger.flows.rows} 条主力周度`);
+  } catch (err) {
+    console.warn(`  ⚠️ 账本导出失败: ${err instanceof Error ? err.message : err}`);
   }
 
   const reportExtras = {

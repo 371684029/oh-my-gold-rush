@@ -35,7 +35,8 @@ export function closeDb(): void {
 }
 
 /** 初始化所有表 */
-function initializeTables(db: Database.Database): void {
+// 导出以便测试用内存库复刻同一份 schema（避免 fixture DDL 与生产 DDL 漂移）
+export function initializeTables(db: Database.Database): void {
   const goldPricesDDL = `
     CREATE TABLE IF NOT EXISTS gold_prices (
       date          TEXT PRIMARY KEY,

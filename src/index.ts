@@ -306,6 +306,7 @@ program
   .description('同步近 5 年黄金/宏观/CFTC 实盘日线（双写 SQLite + Git 快照）')
   .option('--full', '强制全量拉取近 5 年历史日线')
   .option('--check', '仅对账 SQLite 与 gold-daily-5y.jsonl 伦敦金（不拉网）')
+  .option('--ledger-only', '仅回灌并导出数据账本（历史报告/主力周度），不拉网')
   .option('--json', 'JSON 格式输出')
   .action(async (opts) => {
     try {
@@ -313,6 +314,7 @@ program
         full: opts.full ?? false,
         json: opts.json ?? false,
         check: opts.check ?? false,
+        ledgerOnly: opts.ledgerOnly ?? false,
       });
       if (code !== 0) process.exit(code);
     } finally {

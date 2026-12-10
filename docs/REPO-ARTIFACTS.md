@@ -13,6 +13,8 @@
 | `docs/market-data/sync-meta.json` | 同步观测日、锚定偏差、源健康 |
 | `docs/market-data/forecast-snapshots.jsonl` | **不可篡改预测封板**（昨日虚影、成绩单） |
 | `docs/market-data/feedback-ledger.jsonl` | 纠偏反馈闭环（可选，建议与封板同步提交） |
+| `docs/market-data/analysis-reports.jsonl` | **历史评分账本**（144+ 条 analysis，含 `report_json`）；新机器回灌后 `calibrate`/`diff` 才有样本 |
+| `docs/market-data/institutional-flows.jsonl` | CFTC / GLD / 央行周度；`flow` 因子与历史回测的输入 |
 
 ## 默认忽略
 
@@ -31,5 +33,6 @@
 
 ```bash
 goldrush sync-market --check   # SQLite vs gold-daily-5y.jsonl 伦敦金
+goldrush sync-market --ledger-only  # 仅回灌 + 导出数据账本（无出站网络）
 goldrush forecast --audit      # 封板与预测成绩单
 ```
