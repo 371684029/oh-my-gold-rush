@@ -1,0 +1,226 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-11-29",
+  "generatedAt": "2026-11-29T02:08:58.132Z",
+  "score": 38,
+  "direction": "bearish",
+  "scoreLow": null,
+  "scoreHigh": null,
+  "quantScore": 59,
+  "quantCoverage": 1,
+  "midTermScore": 57,
+  "position": {
+    "targetPct": 30,
+    "label": "极轻",
+    "tilt": "reduce",
+    "headline": "方向对立：LLM 偏空38 vs 量化 偏多59",
+    "action": "建议相对计划仓约 30%（极轻）；定投层为主（85%），波段仓轻仓或空仓"
+  },
+  "advice": {
+    "label": "极轻·分歧",
+    "headline": "方向对立：LLM 偏空38 vs 量化 偏多59",
+    "action": "建议相对计划仓约 30%（极轻）；定投层为主（85%），波段仓轻仓或空仓",
+    "source": "dual_conflict"
+  },
+  "gate": {
+    "tier": "green",
+    "actionable": true,
+    "overallConfidence": 70
+  },
+  "dual": {
+    "alignment": "conflict",
+    "delta": -21,
+    "actionPolicy": "hold_on_conflict",
+    "llmScore": 38,
+    "quantScore": 59
+  },
+  "reliability": {
+    "score": 81,
+    "level": "high"
+  },
+  "short": {
+    "label": "短期",
+    "direction": "bearish",
+    "score": 38,
+    "confidence": null,
+    "stance": "建议仓位 30%"
+  },
+  "mid": {
+    "label": "3 个月",
+    "direction": "bullish",
+    "score": 59,
+    "confidence": "moderate",
+    "stance": "维持"
+  },
+  "long": {
+    "label": "3年",
+    "direction": "neutral",
+    "score": 50,
+    "confidence": "low",
+    "stance": "中性"
+  },
+  "midTerm": {
+    "score": 57,
+    "direction": "neutral",
+    "coverage": 1,
+    "factors": {
+      "trend_structure": {
+        "name": "趋势结构(MA50/MA200)",
+        "rawValue": -7.09,
+        "normalizedScore": 29,
+        "weight": 0.22,
+        "effectiveWeight": 0.22,
+        "contribution": 6.38,
+        "note": "金价相对 MA50 -7.1%（样本不足 200 日，未计入长均线排列）"
+      },
+      "valuation": {
+        "name": "估值分位(近一年)",
+        "rawValue": 4.62,
+        "normalizedScore": 68,
+        "weight": 0.12,
+        "effectiveWeight": 0.12,
+        "contribution": 8.16,
+        "note": "金价处于近一年 5% 分位（低位）"
+      },
+      "real_rate_trend": {
+        "name": "实际利率趋势(TIPS)",
+        "rawValue": -12,
+        "normalizedScore": 55,
+        "weight": 0.25,
+        "effectiveWeight": 0.25,
+        "contribution": 13.75,
+        "note": "近 60 日实际利率 -12bp，下行（利多黄金）；当前 2.73%"
+      },
+      "dollar_trend": {
+        "name": "美元趋势(DXY/MA60)",
+        "rawValue": -8.26,
+        "normalizedScore": 95,
+        "weight": 0.18,
+        "effectiveWeight": 0.18,
+        "contribution": 17.1,
+        "note": "美元指数相对 60 日均线 -8.26%，美元偏弱（利多金价）"
+      },
+      "positioning": {
+        "name": "持仓拥挤度(CFTC)",
+        "rawValue": 77,
+        "normalizedScore": 44,
+        "weight": 0.13,
+        "effectiveWeight": 0.13,
+        "contribution": 5.72,
+        "note": "CFTC 净多头处 77% 分位，未到拥挤或出清极端"
+      },
+      "official_flow": {
+        "name": "官方/ETF 买盘",
+        "rawValue": 56,
+        "normalizedScore": 56,
+        "weight": 0.1,
+        "effectiveWeight": 0.1,
+        "contribution": 5.6,
+        "note": "主力综合信号 56/100（CFTC + ETF + 央行）"
+      }
+    },
+    "horizons": [
+      {
+        "months": 1,
+        "label": "1 个月",
+        "direction": "neutral",
+        "biasScore": 57,
+        "confidence": "moderate",
+        "stance": "hold",
+        "action": "未来 1 个月方向不明，维持现有仓位与定投节奏，等结构变化再动"
+      },
+      {
+        "months": 3,
+        "label": "3 个月",
+        "direction": "bullish",
+        "biasScore": 59,
+        "confidence": "moderate",
+        "stance": "hold",
+        "action": "未来 3 个月方向不明，维持现有仓位与定投节奏，等结构变化再动"
+      }
+    ],
+    "drivers": [
+      "美元趋势(DXY/MA60)：美元指数相对 60 日均线 -8.26%，美元偏弱（利多金价）",
+      "趋势结构(MA50/MA200)：金价相对 MA50 -7.1%（样本不足 200 日，未计入长均线排列）",
+      "估值分位(近一年)：金价处于近一年 5% 分位（低位）"
+    ],
+    "watchTriggers": [
+      "实际利率明确回落（TIPS 较当前下行 25bp 以上）→ 中期偏空逻辑失效",
+      "金价站稳 MA50 且 MA50 转向上 → 趋势结构转多",
+      "中期判断以「结构」为准；单日大涨大跌不构成推翻理由"
+    ],
+    "summary": "1 个月与 3 个月方向不一致（57 vs 59）：近端扰动与结构方向分歧，以定投为主、波段仓放轻。"
+  },
+  "longTerm": {
+    "summary": "长期档置信整体偏低：以配置纪律与历史分位参考为主，不宜把名义累计区间当点位预测；近端波动不自动等于多年趋势。",
+    "horizons": [
+      {
+        "years": 1,
+        "label": "1年",
+        "direction": "neutral",
+        "biasScore": 45,
+        "confidence": "low",
+        "trendLabel": "宽幅震荡 / 配置中性",
+        "returnBand": "置信偏低，不展示名义累计点位区间；以配置档位与定投纪律为准",
+        "allocationStance": "neutral",
+        "drivers": [
+          "宏观阶段：实际利率压制",
+          "美元/利率逻辑：美元指数 104.04 处于偏强区间,仅微涨 0.02%,对金价影响接近中性偏轻",
+          "利率：10Y 名义利率 4.863%、TIPS 实际利率 2.73%,属于明显",
+          "官方买盘：强多。2026年三季度全球央行净购金321吨,高于五年季度均值227吨,"
+        ],
+        "risks": [
+          "实际利率若长期偏高，压制黄金实际回报",
+          "双高利率构成硬约束：TIPS实际利率2.73%叠加10Y名义4.863%,持有无息资产的机会成本",
+          "名义回报≠实际购买力；区间非承诺"
+        ],
+        "dcaAdvice": "维持基础定投，少择时"
+      },
+      {
+        "years": 3,
+        "label": "3年",
+        "direction": "neutral",
+        "biasScore": 50,
+        "confidence": "low",
+        "trendLabel": "宽幅震荡 / 配置中性",
+        "returnBand": "置信偏低，不展示名义累计点位区间；以配置档位与定投纪律为准",
+        "allocationStance": "neutral",
+        "drivers": [
+          "宏观阶段：实际利率压制",
+          "美元/利率逻辑：美元指数 104.04 处于偏强区间,仅微涨 0.02%,对金价影响接近中性偏轻",
+          "利率：10Y 名义利率 4.863%、TIPS 实际利率 2.73%,属于明显",
+          "央行储备：强多。2026年三季度全球央行净购金321吨,高于五年季度均值227吨,前三季度"
+        ],
+        "risks": [
+          "实际利率若长期偏高，压制黄金实际回报",
+          "政策与地缘路径高度不确定，历史分位不能外推未来",
+          "名义回报≠实际购买力；区间非承诺"
+        ],
+        "dcaAdvice": "维持基础定投，按日历执行，少做择时"
+      },
+      {
+        "years": 5,
+        "label": "5年",
+        "direction": "neutral",
+        "biasScore": 50,
+        "confidence": "low",
+        "trendLabel": "宽幅震荡 / 配置中性",
+        "returnBand": "置信偏低，不展示名义累计点位区间；以配置档位与定投纪律为准",
+        "allocationStance": "neutral",
+        "drivers": [
+          "宏观阶段：实际利率压制",
+          "美元/利率逻辑：美元指数 104.04 处于偏强区间,仅微涨 0.02%,对金价影响接近中性偏轻",
+          "利率：10Y 名义利率 4.863%、TIPS 实际利率 2.73%,属于明显",
+          "央行储备：强多。2026年三季度全球央行净购金321吨,高于五年季度均值227吨,前三季度"
+        ],
+        "risks": [
+          "实际利率若长期偏高，压制黄金实际回报",
+          "政策与地缘路径高度不确定，历史分位不能外推未来",
+          "名义回报≠实际购买力；区间非承诺"
+        ],
+        "dcaAdvice": "标准定投为主；估值显著偏低时小幅加码"
+      }
+    ],
+    "disclaimer": "长期档为本地慢变量规则 + 可选历史分位，非精确预测；置信 low 时不展示点位式累计区间。黄金波动大，请控制仓位。"
+  }
+}

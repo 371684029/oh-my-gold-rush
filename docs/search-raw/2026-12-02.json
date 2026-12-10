@@ -1,0 +1,186 @@
+{
+  "timestamp": "2026-12-02T02:00:20.162Z",
+  "date": "2026-12-02",
+  "queries": [
+    {
+      "query": "gold price XAUUSD spot today 2026",
+      "dataType": "xauusd",
+      "results": [
+        {
+          "title": "Gold Price Today on December 01, 2026 - Yahoo Finance Singapore",
+          "url": "https://sg.finance.yahoo.com/news/gold-price-today-december-01-110915233.html",
+          "snippet": "As of Dec. 1, 2026, at 6:00 a.m. ET, the spot price of gold was $3,653.17 per ounce, according to the latest market data.",
+          "sourceGrade": "B"
+        },
+        {
+          "title": "Gold prices today, Thursday, July 2, 2026 - Yahoo Finance",
+          "url": "https://finance.yahoo.com/personal-finance/investing/article/gold-prices-today-thursday-july-2-2026-prices-break-above-4100-following-a-disappointing-june-jobs-report-120224733.html",
+          "snippet": "Gold August futures opened at $4049.20 per troy ounce on Thursday, July 2, 2026, down 0.8% from Wednesday's closing price. The price of gold",
+          "sourceGrade": "B"
+        },
+        {
+          "title": "Gold price today, Friday, September 4, 2026 - Yahoo Finance",
+          "url": "https://finance.yahoo.com/personal-finance/investing/article/gold-price-today-friday-september-4-2026-gold-price-lifts-ahead-of-jobs-report-105540094.html",
+          "snippet": "Gold futures opened at $4522 per troy ounce on Friday, September 4, 2026, down 0.4% from Thursday's closing price. The price of gold is",
+          "sourceGrade": "B"
+        }
+      ]
+    },
+    {
+      "query": "London gold spot price Kitco Investing.com 2026",
+      "dataType": "xauusd_alt",
+      "results": [
+        {
+          "title": "Gold Dec 26 (GC=F) Stock Price, News, Quote & History - Yahoo Finance",
+          "url": "https://ca.finance.yahoo.com/quote/GC%3DF",
+          "snippet": "# Gold Dec 26 (GC=F) Stock Price, News, Quote & History - Yahoo Finance. Regular market price: 3,597.40 32.80 (0.92%) as of 2026-11-26 17:26 UTC. ### Summary detail. | Previous close | 3,564.60 |. | Day low | 3,578.80 |. | Day high | 3,634.70 |. | Average daily volume10 day | 220,065 |. | Expire date | 2026-12-29 |. | Fifty two week low | 3,425.20 |. | Fifty two week high | 5,586.20 |. | All time high | 5,586.20 |. | All time low | 255.00 |. | Fullday price | 3,597.40 |. | Fullday change percent | 0.92% |. | Fifty day average | 4,064.40 |. | Two hundred day average | 4,409.91 |. ### Quote unadjusted performance overview. #### Performance overview. | As of date | 2026-11-26 |. | One month return | -10.92% |. | Ytd return pct | -17.99% |. | One year total return | -13.11% |. | Max return | 1",
+          "sourceGrade": "B"
+        },
+        {
+          "title": "Gold Feb 27 (GC=F) Stock Price, News, Quote & History - Yahoo Finance",
+          "url": "https://finance.yahoo.com/quote/GC=F",
+          "snippet": "2.   [News • 1 hour ago Marvell Technology stock slumped after narrowly beating Q3 estimates](https://finance.yahoo.com/markets/stocks/article/marvell-stock-tumbles-as-q3-results-narrowly-top-estimates-212417597.html?.tsrc=fin-notif). [News • 4 days ago Anthropic's stock continues to be very volatile in the wake of its IPO.](https://finance.yahoo.com/markets/article/anthropics-dario-and-daniela-amodei-may-have-just-made-a-560-million-misstep-141338993.html?.tsrc=fin-notif). [News • 4 days ago Shoppers say high prices are squeezing them, but Walmart and other retailers show Americans are still spending this Black Friday.](https://finance.yahoo.com/markets/stocks/article/the-consumer-just-is-not-in-recession-why-holiday-spending-is-still-on-track-to-grow-140327700.html?.tsrc=fin-notif). [New",
+          "sourceGrade": "B"
+        },
+        {
+          "title": "P.M. Kitco Metals Roundup: Gold Ends Near Steady as Another Big ...",
+          "url": "https://www.forbes.com/sites/kitconews/2012/09/19/p-m-kitco-metals-roundup-gold-ends-near-steady-as-another-big-drop-in-oil-limits-buying-interest-in-metals",
+          "snippet": "Spot gold was last quoted down $1.10 an ounce at $1,770.50. The London P.M. gold fixing is $1,766.75. The twice-daily London gold fixings are",
+          "sourceGrade": "B"
+        }
+      ]
+    },
+    {
+      "query": "COMEX gold futures close price today",
+      "dataType": "xauusd_alt2",
+      "results": [
+        {
+          "title": "Comex Gold Settles 3.16% Lower at $3736.80 - WSJ",
+          "url": "https://www.wsj.com/finance/commodities-futures/gold-treads-water-as-fed-dollar-keep-weighing-3f6439e8?eafs_enabled=false",
+          "snippet": "Front Month Comex Gold for November delivery lost $122.00 per troy ounce, or 3.16% to $3736.80 today. —Down five of the past seven sessions. Copyright ©2026 Dow Jones & Company, Inc. All Rights Reserved. This copy is for your personal, non-commercial use only. Distribution and use of this material are governed by our Subscriber Agreement and by copyright law. For non-personal use or to order multiple copies, please contact Dow Jones Reprints at 1-800-843-0008 or visit www.djreprints.com. https://www.wsj.com/finance/commodities-futures/gold-treads-water-as-fed-dollar-keep-weighing-3f6439e8.",
+          "sourceGrade": "B"
+        },
+        {
+          "title": "Gold Continuous Contract Futures Prices and News | GC00 - WSJ",
+          "url": "https://www.wsj.com/market-data/quotes/futures/GC00?eafs_enabled=false",
+          "snippet": "MONTH, LAST, CHG, OPEN, HIGH, LOW, DATE, TIME. Front Month, 3603.50, -34.20, 3627.00, 3666.00, 3596.00, 12/01/26, 16:17. Gold Dec 2026, 3603.50, -34.20",
+          "sourceGrade": "B"
+        },
+        {
+          "title": "Precious Metals Post Weekly Gains - WSJ",
+          "url": "https://www.wsj.com/finance/commodities-futures/gold-continues-to-rise-amid-better-risk-sentiment-e2d133ff?eafs_enabled=false",
+          "snippet": "1419 ET – Precious metals give back some gains from the previous two sessions but end the week higher as stepped-up diplomatic efforts in the Middle East and the Democrats’ midterm election win send oil prices lower, tempering some inflation concerns. The bigger-then-expected rise in U.S. October payrolls prompted higher yields and strengthened the U.S. dollar, while shoring up expectations that the Fed will raise interest rates in December. Front month gold falls 0.9% in New York to $4,064.50 for a 4.6% gain on the week. Silver settles down 0.8% at $51.803 a troy ounce, up 5.5% from a week ago. ### Comex Gold Ends the Week 4.60% Higher at $4064.50. Front Month Comex Gold for November delivery gained $178.80 per troy ounce, or 4.60% to $4064.50 this week. Copyright ©2026 Dow Jones & Compan",
+          "sourceGrade": "B"
+        }
+      ]
+    },
+    {
+      "query": "上海金 Au99.99 今日行情 2026",
+      "dataType": "shanghai_gold",
+      "results": [
+        {
+          "title": "彭博功能指南：在岸黄金供应短缺制造套利机会",
+          "url": "https://hk.finance.yahoo.com/news/%E5%BD%AD%E5%8D%9A%E5%8A%9F%E8%83%BD%E6%8C%87%E5%8D%97-%E5%9C%A8%E5%B2%B8%E9%BB%84%E9%87%91%E4%BE%9B%E5%BA%94%E7%9F%AD%E7%BC%BA%E5%88%B6%E9%80%A0%E5%A5%97%E5%88%A9%E6%9C%BA%E4%BC%9A-055130702.html",
+          "snippet": "# 彭博功能指南：在岸黄金供应短缺制造套利机会. 近几个月来，中国黄金进口放缓，导致国内供应趋紧。与此同时，投资黄金的需求强劲，而在岸金价高于离岸金价，提供了交易机会。. 黄金今年的强劲表现在很大程度上源于中国强劲的消费。在中国家庭和投资者疲于应对房地产行业旷日持久的危机、股市动荡和人民币走软之际，资金流向了被认为更安全的资产，推动金价升至历史高点。. * 在命令栏输入\"彭博行业研究 贵金属\"，选择\"BI PMETG - 彭博行业研究：贵金属开采（全球）\"。快捷方式为BI PMETG 。. * 点击\"数据资料库\"下的\"行业\"，然后选择上方\"贸易\"标签页。. * 点击\"中国大陆贸易\"下\"中国大陆非货币黄金总进口量(公斤)\"旁的线图图标。. * 点击右下角的\"选择其他数据\"灰色按钮。同时勾选\"香港至中国内地黄金净出口总计(公斤)\"。. * 将\"周期\"设为\"36月\"，轴设为\"多轴\"。. 中国的黄金净进口量在1月份触及高点后有所放缓，而香港的黄金出口也有所下降。最新海关数据显示，4月份海外实物黄金购买量降至136吨，较上月下降30%，为年内最低水平。. * 输入\"黄金\"并选择\"XAU Curncy - 金 美元即期\"。输入\"图\"并选择\"GP - 线性图\"。快捷方式为XAUUSD Curncy GP. * 点击红色工具栏中的\"修改\"，然后选择\"证券及数据\"。点击\"添加系列\"，然后选择\"至子图1\"。在琥珀色框中输入\"上海金\"，然后选择\"X7SCNY Curncy - Gold AU99.99/中国人民币交叉\" 。. * 再次点击\"添加系列\"，然后选择\"至新子图\"。在第一个\"证券\"琥珀框中添加X7SCNY Curncy，将\"价差\"设为\"价差(-)\"，然后在第二个证券琥珀色框中添加.xaucnyc G Index，用于追踪经货币和单位调整后的人民币金价。. * 点击\"颜色/样式\"，并将子图",
+          "sourceGrade": "B"
+        }
+      ]
+    },
+    {
+      "query": "上海黄金交易所 Au99.99 收盘价",
+      "dataType": "shanghai_gold_alt",
+      "results": [
+        {
+          "title": "Chinese Households Are Buying Gold’s Dip as Prices Test $4,000 - Bloomberg",
+          "url": "https://www.bloomberg.com/news/articles/2026-10-27/chinese-households-are-buying-gold-s-dip-as-prices-test-4-000",
+          "snippet": "# Chinese Households Are Buying Gold’s Dip as Prices Test $4,000. ## **Takeaways** by Bloomberg AI. Chinese households’ appetite for gold has grown over the past two months as prices soften and onshore equities lose their shine, providing support at a time when bullion is testing $4,000 an ounce. One popular contract on the Shanghai Gold Exchange, Au99.99, saw volumes jump to 43 million lots last week, or around 430 tons, the highest level since April. The contract requires the full amount to be paid and mandatory delivery, so it reflects physical demand rather than leveraged bets.",
+          "sourceGrade": "B"
+        },
+        {
+          "title": "Can Chinese Dip Buyers Keep Gold Above $4,000?",
+          "url": "https://finance.yahoo.com/markets/commodities/articles/chinese-dip-buyers-keep-gold-121638574.html?fr=sycsrp_catchall",
+          "snippet": "**Chinese households are buying more gold as prices fall, lending the metal support as it slips below $4,000. Weekly volume on a key Shanghai contract just hit its highest level since April.**. The metal has lost 7.73% since January 1 and faces a Federal Reserve rate decision on Wednesday. On the Shanghai Gold Exchange (SGE), China's main bullion marketplace, the Au99.99 contract traded 43 million lots last week. China's central bank has been buying through the slide as well. The People's Bank of China (PBOC) added 740,000 ounces of gold in September, its largest purchase since October 2023. That buying landed in a month when gold fell more than 6%. China's stock market has lost $2.4 trillion in value since peaking in May. The benchmark CSI 300 entered a bear market last week. Property rem",
+          "sourceGrade": "B"
+        },
+        {
+          "title": "PHLX Gold/Silver Index (XAU) Index Price Today - The Wall Street Journal",
+          "url": "https://www.wsj.com/market-data/index/xau",
+          "snippet": "| DJIA | 49,595.31 | Up +1,447.98 | +3.01% |. | S&P 500 | 7,237.17 | Up +326.78 | +4.73% |. | Nasdaq Composite | 24,089.56 | Up +1,471.82 | +6.51% |. | NYSE Composite | 23,251.33 | Up +593.51 | +2.62% |. | Barron's 400 | 1,512.08 | 0.00 | 0.00% |. | The Global Dow (World) | 6,687.26 | Up +4.69 | +0.07% |. (World) | 369.87 | Up +1.71 | +0.46% |. | S&P/ASX | 8,680.7 | Up +110.1 | +1.28% |. | S&P BSE Sensex | 82,435.99 | Down -1,483.72 | -1.77% |. | S&P CNX Nifty | 25,349.65 | Down -450.95 | -1.75% |. | E-Mini S&P 500 | $7,245.75 | Down -$8.75 | -0.12% |. | E-Mini Nasdaq 100 | $26,710.00 | Down -$98.00 | -0.37% |. | Euro Stoxx 50 Futures | €6,092.00 | Up +€4.00 | +0.07% |. | DAX Futures | €25,435.00 | Up +€23.00 | +0.09% |.",
+          "sourceGrade": "B"
+        }
+      ]
+    },
+    {
+      "query": "黄金ETF 518880 最新净值 涨跌幅",
+      "dataType": "etf_nav",
+      "results": [
+        {
+          "title": "黄金ETF(518880)_基金最新净值_中财网",
+          "url": "https://quote.cfi.cn/quote16859_518880.html",
+          "snippet": "代码表 基金概况 基金最新净值 基金收益分配 基金管理 基金档案 基金净值 基金投资组合(持股) 基金公开信息 基金财报全文 公告全文 黄金ETF(518880) 7.27↑ 0.10 1.41% 2026-11-26 15:00:02 今 开 : 7.27 最 高 : 7.35 振 幅 :1.44% 换手率:0.00% 昨 收 :7.17 最 低 : 7.25 成交量:6732649手 成交额:491389.3万元 -- 收益分配: -- 所属行业： 商品型 中位市盈率：-- 扣除后中位市盈率：-- 分时 日K 周K 月K 季K 年K 净值 选择指标 MACD KDJ RSI ASI BIAS BOLL ARBR CCI CR DMA DMI EMV EXPMA MIKE OBV PSY ROC TRIX VR WR WVAD 注意：本页面行情存在延时，交易请以交易所实时价格为准，数值仅供参考，据此入市风险自担。 涨跌排名 涨跌排名(A股) 841 换手排名(A股) 5582 总 股 本 0.00亿股 流 通 股 本 0.00亿股 (商品型)涨跌前八名 易方达伊塔乌巴西IBOVESPAETF(QDII) 0.92 +0.04 +4.53% 南方原油LOF 1.92 +0.07 +3.62% 国泰中证沪深港黄金产业股票ETF 1.18 +0.04 +3.34% 永赢中证沪深港黄金产业股票ETF 1.49 +0.05 +3.19% 通信ETF 0.38 +0.01 +2.68% 煤炭ETF 1.16 +0.03 +2.48% 富国标普石油天然气勘探及生产精选行业ETF(QDII) 1.21 +0.03 +2.21% 华夏中证香港内地国有企业ETF(QDII) 1.66 +0.03 +2.16% (商品型)涨跌后八名 鑫元上证科创板人工智能ETF 0.61 -0.03 -5.3",
+          "sourceGrade": "B"
+        },
+        {
+          "title": "黄金ETF(518880)_基金最新净值_中财网",
+          "url": "https://quote.cfi.cn/quote_518880.html",
+          "snippet": "代码表 基金概况 基金最新净值 基金收益分配 基金管理 基金档案 基金净值 基金投资组合(持股) 基金公开信息 基金财报全文 公告全文 黄金ETF(518880) 7.44↑ 0.17 2.35% 2026-11-27 15:00:02 今 开 : 7.26 最 高 : 7.47 振 幅 :2.81% 换手率:0.00% 昨 收 :7.27 最 低 : 7.26 成交量:7966597手 成交额:588776万元 -- 收益分配: -- 所属行业： 商品型 中位市盈率：-- 扣除后中位市盈率：-- 分时 日K 周K 月K 季K 年K 净值 选择指标 MACD KDJ RSI ASI BIAS BOLL ARBR CCI CR DMA DMI EMV EXPMA MIKE OBV PSY ROC TRIX VR WR WVAD 注意：本页面行情存在延时，交易请以交易所实时价格为准，数值仅供参考，据此入市风险自担。 涨跌排名 涨跌排名(A股) 4959 换手排名(A股) 5582 总 股 本 0.00亿股 流 通 股 本 0.00亿股 (商品型)涨跌前八名 华宝上证科创板芯片ETF 0.51 +0.09 +20.09% 嘉实上证科创板新一代信息技术ETF 0.71 +0.12 +20.07% 华宝上证科创板综合增强策略ETF 0.75 +0.13 +20.06% 华安上证科创板芯片ETF 0.91 +0.15 +20.05% 南方上证科创板芯片ETF 1.05 +0.18 +20.05% 万家上证科创板50成份ETF 1.30 +0.22 +20.04% 汇添富上证科创板芯片ETF 1.86 +0.31 +20.03% 广发上证科创板芯片ETF 1.01 +0.17 +20.02% (商品型)涨跌后八名 建信中关村产业园REIT 1.19 -0.02 -1.82% 招商中证银行",
+          "sourceGrade": "B"
+        },
+        {
+          "title": "黄金ETF(518880)_基金最新净值_中财网",
+          "url": "https://gg.cfi.cn/quote.aspx?stockid=16859&lm=jjqtgg&client=pc",
+          "snippet": "代码表 基金概况 基金最新净值 基金收益分配 基金管理 基金档案 基金净值 基金投资组合(持股) 基金公开信息 基金财报全文 公告全文 黄金ETF(518880) 7.17↓ -0.22-3.00% 2026-11-25 15:00:01 今 开 : 7.21 最 高 : 7.29 振 幅 :1.62% 换手率:0.00% 昨 收 :7.39 最 低 : 7.17 成交量:5280801手 成交额:381377.6万元 --收益分配:-- 所属行业： 商品型 中位市盈率：--扣除后中位市盈率：-- 分时 日K 周K 月K 季K 年K 净值 选择指标 MACD KDJ RSI ASI BIAS BOLL ARBR CCI CR DMA DMI EMV EXPMA MIKE OBV PSY ROC TRIX VR WR WVAD 注意：本页面行情存在延时，交易请以交易所实时价格为准，数值仅供参考，据此入市风险自担。 涨跌排名 涨跌排名(A股) 2228 换手排名(A股) 5582 总股本 0.00亿股 流通股本 0.00亿股 (商品型)涨跌前八名 招商利安新兴亚洲精选ETF(QDII) 0.94 +0.01 +1.62% 汇添富纳斯达克生物科技ETF(QDII) 1.85 +0.03 +1.59% 嘉实京东仓储物流REIT 3.33 +0.05 +1.43% 港股通消费ETF鹏华 0.77 +0.01 +1.05% 广发新城吾悦REIT 3.14 +0.03 +1.03% 易方达中证港股通消费主题ETF 1.10 +0.01 +1.01% 酒ETF 0.44 +0.00 +0.93% 互联网医疗LOF 0.78 +0.01 +0.91% (商品型)涨跌后八名 华夏行业配置股票(FOF-LOF)-A 0.88 -0.10 -9.97% 广发中证半导体材料设备主题ETF 0.69 ",
+          "sourceGrade": "B"
+        }
+      ]
+    },
+    {
+      "query": "US dollar index DXY today",
+      "dataType": "dxy",
+      "results": [
+        {
+          "title": "DXY Today: US Dollar Index Live Chart & Weights - Ozelinx",
+          "url": "https://ozelinx.io/asset/capitalcom-dxy",
+          "snippet": "# US Dollar Index (DXY) Today. DXY today: the US Dollar Index measures the dollar against six currencies with fixed ICE weights (EUR 57.6%, JPY 13.6%, GBP 11.9%, CAD 9.1%, SEK 4.2%, CHF 3.6%); the live chart is at the top of this page. US Dollar Index (DXY) is a US dollar index in the Rates & dollar group. At 2026-11-12 20:40 UTC the delayed Yahoo Finance DX-Y.NYB quote was 103.182 USD (+0.26% on the day), within a 52-week range of 95.55 – 103.242. ## What is US Dollar Index? The US Dollar Index (DXY) was about 103.18 at 2026-11-12 20:40 UTC (Yahoo Finance delayed snapshot, +0.26% on the day). The live chart is at the top of this page. ### What is the US Dollar Index (DXY)? At 2026-11-12 20:40 UTC the delayed Yahoo Finance quote for DX-Y.NYB was 103.18 (+0.26% on the day). | **US Dollar In",
+          "sourceGrade": "B"
+        },
+        {
+          "title": "US Dollar Index (DXY) Today – Live Chart & History",
+          "url": "https://marketsgrid.com/us-dollar-index",
+          "snippet": "# US Dollar Index (DXY) Today. The ICE US Dollar Index: the dollar's value against a basket of six major currencies (euro 57.6%, yen, pound, Canadian dollar, krona, Swiss franc), March 1973 = 100. 101.73index points+0.12 (+0.12%). Daily reference·Single source··Checked Oct 23, 2026, 14:14 UTC·Status. 38.2% below the record 164.72 of Feb 25, 1985 · higher than 70% of month-end levels since 1971. ## US Dollar Index (DXY)chart. +2.82% since Oct 23, 2025. | 1 day | Oct 23, 2026 | 101.61 | +0.12 | +0.12% | — |. | 6 months | Apr 23, 2026 | 98.80 | +2.93 | +2.97% | — |. ## About the us dollar index (dxy) price. The ICE US Dollar Index (DXY) measures the dollar against six currencies: the euro (57.6% of the index), the Japanese yen (13.6%), the British pound (11.9%), the Canadian dollar (9.1%), th",
+          "sourceGrade": "B"
+        },
+        {
+          "title": "US Dollar Index (DXY): index value today and chart — TradeAlmanac",
+          "url": "https://tradealmanac.com/en/markets/us/indices/dxy",
+          "snippet": "On 28 November 2026, US Dollar Index (DXY) stands at 104.03, +0.24% on the day. | 27 Nov 2026 | 104.01 | +0.22% |. | 30 Oct 2026 | 101.88 | −0.16% |.",
+          "sourceGrade": "B"
+        }
+      ]
+    },
+    {
+      "query": "US 10 year treasury yield TIPS real yield today",
+      "dataType": "us10y",
+      "results": [
+        {
+          "title": "U.S. Treasury Bond Rates – Forbes Advisor",
+          "url": "https://www.forbes.com/advisor/investing/treasury-rates",
+          "snippet": "Treasury securities are regarded as some of the safest investments. They’re backed by the full faith and credit of the U.S. government and provide a reliable way to earn low risk returns. ## Treasury Bill Rates Today. The one-month Treasury bill yield was 4.10% as of November 18, 2026, the latest data available. The yield for the 12-month Treasury bill, also referred to as the 52-week T-bill, was 4.62% as of November 18, 2026. That’s up by 2 basis points from the previous day. The highest that the 12-month Treasury bill traded in the past year was 4.65% on November 12, 2026. Treasury bill yields are generally quoted on an annualized basis. They reflect what you’d earn annually if you continuously invested at the same rate for a year. The one-month T-bill currently yields an annualized 4.10",
+          "sourceGrade": "B"
+        },
+        {
+          "title": "U.S. 10 Year Treasury Note Price & News - WSJ | TMUBMUSD10Y",
+          "url": "https://www.wsj.com/market-data/quotes/bond/BX/TMUBMUSD10Y",
+          "snippet": "| Last 5 Days | OPEN | HIGH | LOW | CLOSE |. | U.S. 10 Year | 0/32 | 4.939% |. | Sweden 10 Year | 0.000 | 2.999% |. | Spain 10 Year | 0.000 | 3.838% |. | Portugal 10 Year | 0.000 | 3.702% |. | Netherlands 10 Year | 0.000 | 3.350% |. | Italy 10 Year | 0.000 | 4.315% |. | Germany 10 Year | 0.000 | 3.289% |. | France 10 Year | 0.000 | 4.705% |. | Belgium 10 Year | 0.000 | 4.273% |. | Australia 10 Year | 0.000 | 4.853% |.",
+          "sourceGrade": "B"
+        },
+        {
+          "title": "US Treasury Bonds: prices, changes, trading volume & daily charts - Yahoo Finance",
+          "url": "https://finance.yahoo.com/markets/bonds",
+          "snippet": "# Bonds. | Symbol | Name | Price | Change | Change % | 52 Wk Range |  |. |  | 13 WEEK TREASURY BILL |  | 4.15 | -0.01 | -0.31% | 0.00 4.18 |. |  | Treasury Yield 5 Years |  | 4.66 | -0.05 | -1.10% | 0.00 5.15 |. |  | CBOE Interest Rate 10 Year T Note |  | 4.85 | -0.06 | -1.14% | 0.00 5.36 |. |  | 2-Year T-Note Futures,Dec-2026 |  | 102.06 | -0.09 | -0.09% | 101.55 104.54 |.",
+          "sourceGrade": "B"
+        }
+      ]
+    }
+  ]
+}

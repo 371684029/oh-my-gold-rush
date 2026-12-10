@@ -1,27 +1,173 @@
 {
-  "generatedAt": "2026-11-01T02:16:28.010Z",
+  "generatedAt": "2026-12-06T02:11:51.082Z",
   "period": {
     "days": 14,
-    "from": "2026-10-26",
-    "to": "2026-11-01"
+    "from": "2026-11-24",
+    "to": "2026-12-06"
   },
   "totals": {
-    "eligible": 7,
-    "hits": 3,
-    "misses": 0,
-    "flats": 1,
+    "eligible": 13,
+    "hits": 2,
+    "misses": 8,
+    "flats": 0,
     "pending": 3,
-    "hitRate": 100
+    "hitRate": 20
   },
-  "reasonCounts": {},
-  "cases": [],
+  "reasonCounts": {
+    "false_bear": 8,
+    "large_surprise": 8,
+    "vs_bucket_worse": 8,
+    "dual_split": 4,
+    "quant_saved": 4
+  },
+  "cases": [
+    {
+      "date": "2026-12-03",
+      "llmScore": 30,
+      "quantScore": 56,
+      "pred": "down",
+      "actual5dPct": 5.14,
+      "alignPct": -5.14,
+      "vsBucketPct": 5.02,
+      "reasons": [
+        "false_bear",
+        "large_surprise",
+        "vs_bucket_worse"
+      ],
+      "note": "预测跌 · 5日 +5.14% · LLM 30 · 量化 56 · 逆5.14% · 虚假看空、逆预测幅度偏大、明显差于同评分档均值"
+    },
+    {
+      "date": "2026-12-02",
+      "llmScore": 30,
+      "quantScore": 59,
+      "pred": "down",
+      "actual5dPct": 3.89,
+      "alignPct": -3.89,
+      "vsBucketPct": 3.77,
+      "reasons": [
+        "false_bear",
+        "large_surprise",
+        "vs_bucket_worse",
+        "dual_split",
+        "quant_saved"
+      ],
+      "note": "预测跌 · 5日 +3.89% · LLM 30 · 量化 59 · 逆3.89% · 虚假看空、逆预测幅度偏大、明显差于同评分档均值、双分方向分裂且 LLM 错、LLM 错但量化对"
+    },
+    {
+      "date": "2026-12-01",
+      "llmScore": 31,
+      "quantScore": 58,
+      "pred": "down",
+      "actual5dPct": 4.37,
+      "alignPct": -4.37,
+      "vsBucketPct": 4.25,
+      "reasons": [
+        "false_bear",
+        "large_surprise",
+        "vs_bucket_worse",
+        "dual_split",
+        "quant_saved"
+      ],
+      "note": "预测跌 · 5日 +4.37% · LLM 31 · 量化 58 · 逆4.37% · 虚假看空、逆预测幅度偏大、明显差于同评分档均值、双分方向分裂且 LLM 错、LLM 错但量化对"
+    },
+    {
+      "date": "2026-11-30",
+      "llmScore": 36,
+      "quantScore": 60,
+      "pred": "down",
+      "actual5dPct": 2.29,
+      "alignPct": -2.29,
+      "vsBucketPct": 2.17,
+      "reasons": [
+        "false_bear",
+        "large_surprise",
+        "vs_bucket_worse",
+        "dual_split",
+        "quant_saved"
+      ],
+      "note": "预测跌 · 5日 +2.29% · LLM 36 · 量化 60 · 逆2.29% · 虚假看空、逆预测幅度偏大、明显差于同评分档均值、双分方向分裂且 LLM 错、LLM 错但量化对"
+    },
+    {
+      "date": "2026-11-29",
+      "llmScore": 38,
+      "quantScore": 59,
+      "pred": "down",
+      "actual5dPct": 2.39,
+      "alignPct": -2.39,
+      "vsBucketPct": 2.27,
+      "reasons": [
+        "false_bear",
+        "large_surprise",
+        "vs_bucket_worse",
+        "dual_split",
+        "quant_saved"
+      ],
+      "note": "预测跌 · 5日 +2.39% · LLM 38 · 量化 59 · 逆2.39% · 虚假看空、逆预测幅度偏大、明显差于同评分档均值、双分方向分裂且 LLM 错、LLM 错但量化对"
+    },
+    {
+      "date": "2026-11-27",
+      "llmScore": 28,
+      "quantScore": 52,
+      "pred": "down",
+      "actual5dPct": 3.21,
+      "alignPct": -3.21,
+      "vsBucketPct": 4.34,
+      "reasons": [
+        "false_bear",
+        "large_surprise",
+        "vs_bucket_worse"
+      ],
+      "note": "预测跌 · 5日 +3.21% · LLM 28 · 量化 52 · 逆3.21% · 虚假看空、逆预测幅度偏大、明显差于同评分档均值"
+    },
+    {
+      "date": "2026-11-26",
+      "llmScore": 29,
+      "quantScore": 51,
+      "pred": "down",
+      "actual5dPct": 2.73,
+      "alignPct": -2.73,
+      "vsBucketPct": 3.86,
+      "reasons": [
+        "false_bear",
+        "large_surprise",
+        "vs_bucket_worse"
+      ],
+      "note": "预测跌 · 5日 +2.73% · LLM 29 · 量化 51 · 逆2.73% · 虚假看空、逆预测幅度偏大、明显差于同评分档均值"
+    },
+    {
+      "date": "2026-11-25",
+      "llmScore": 41,
+      "quantScore": 53,
+      "pred": "down",
+      "actual5dPct": 4.85,
+      "alignPct": -4.85,
+      "vsBucketPct": 4.73,
+      "reasons": [
+        "false_bear",
+        "large_surprise",
+        "vs_bucket_worse"
+      ],
+      "note": "预测跌 · 5日 +4.85% · LLM 41 · 量化 53 · 逆4.85% · 虚假看空、逆预测幅度偏大、明显差于同评分档均值"
+    }
+  ],
   "lessons": [
-    "本窗无方向打脸样本：保持定投纪律，仍以可信度与仓位%为准，勿因短期命中加杠杆。"
+    "虚假看空偏多：低分日核对是否已被定价；仓位下限仍守纪律，避免恐慌式过度减仓。",
+    "出现「LLM 错、量化对」：双分分歧日更应看量化结构与仓位上限，而不是站队讲故事。",
+    "双分方向分裂日：产品规则是不抬单侧权重；反思时记录「若当时跟了哪一侧」仅作校准，不改即时仓位算法。",
+    "逆预测幅度大：关注驱动归因（TIPS/DXY/利率）是否与分数叙事一致；不一致时以降仓解读。",
+    "多次差于同档均值：同分段历史涨概率仅供参考，样本少时勿过度解读校准条。",
+    "本窗命中仅 20%：降低对「方向结论」的权重，读报告时优先仓位%/门禁/双分，而非标题情绪。"
   ],
   "watchNextWeek": [
+    "下周若分数偏空：区分「趋势空」与「超卖反弹」；定投层不因单日低分清仓。",
+    "双分Δ>15 或方向相反时：列表上优先看量化分与「维持定投」提示。",
     "周末只更新阅读清单，不自动改 DEFAULT_WEIGHTS；权重变更需人工确认 + calibrate --ic。"
   ],
-  "recurringThemes": [],
-  "headline": "近 14 日方向命中 100%（3/3）· 打脸 0 次",
-  "summary": "近 14 日方向命中 100%（3/3）· 打脸 0 次 本窗无方向打脸样本：保持定投纪律，仍以可信度与仓位%为准，勿因短期命中加杠杆。"
+  "recurringThemes": [
+    "虚假看空",
+    "逆预测幅度偏大",
+    "明显差于同评分档均值"
+  ],
+  "headline": "近 14 日方向命中 20%（2/10）· 打脸 8 次 · 主因「虚假看空」",
+  "summary": "近 14 日方向命中 20%（2/10）· 打脸 8 次 · 主因「虚假看空」 虚假看空偏多：低分日核对是否已被定价；仓位下限仍守纪律，避免恐慌式过度减仓。 反复主题：虚假看空；逆预测幅度偏大；明显差于同评分档均值"
 }

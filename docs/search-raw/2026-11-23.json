@@ -1,0 +1,186 @@
+{
+  "timestamp": "2026-11-23T02:00:18.441Z",
+  "date": "2026-11-23",
+  "queries": [
+    {
+      "query": "gold price XAUUSD spot today 2026",
+      "dataType": "xauusd",
+      "results": [
+        {
+          "title": "Gold Price Today: October 30, 2026 – Forbes Advisor",
+          "url": "https://www.forbes.com/advisor/investing/gold-price",
+          "snippet": "The price of gold today, as of 8:20 a.m. ET, was $3,962.75 per ounce. That’s down 1.48% in the past 24 hours. The lowest trading price within the last day: $3,959.86 per ounce. The highest gold spot price in the last 24 hours: $4,081.97 per ounce. Compared to last week, the price of gold is down 0.95%, and it’s down 4.68% from one month ago. The spot price of gold is the current rate at which gold can be bought or sold for immediate delivery. It’s most commonly quoted in U.S. dollars per troy ounce. One troy ounce weighs slightly more than a standard ounce, but prices may also be listed per gram. The chart above shows how the spot price of gold is trending over the year. Data is the latest known price of the day, and the chart doesn’t display intraday highs or lows. Investing in gold is on",
+          "sourceGrade": "B"
+        },
+        {
+          "title": "Gold prices today, Thursday, July 2, 2026 - Yahoo Finance",
+          "url": "https://finance.yahoo.com/personal-finance/investing/article/gold-prices-today-thursday-july-2-2026-prices-break-above-4100-following-a-disappointing-june-jobs-report-120224733.html",
+          "snippet": "Gold August futures opened at $4049.20 per troy ounce on Thursday, July 2, 2026, down 0.8% from Wednesday's closing price. The price of gold",
+          "sourceGrade": "B"
+        },
+        {
+          "title": "Gold prices today, Tuesday, September 1, 2026: Gold moves lower as rate-hike expectations grow",
+          "url": "https://finance.yahoo.com/personal-finance/investing/article/gold-prices-today-tuesday-september-1-2026-gold-moves-lower-as-rate-hike-expectations-grow-120810063.html",
+          "snippet": "The price of gold is down this morning at $4,432.20 per troy ounce as of 7:56 a.m. ET. Recent comments from Fed Chair Kevin Warsh that the Fed has \"work to do\" on price control, plus renewed attacks in the Middle East, are raising rate-hike expectations ahead of the Fed's meeting later this month. According to the CME Group's FedWatch tool, there's currently a 66.4% chance the Fed raises rates by 25 basis points later this month, and a 33.6% expectation they will leave rates unchanged. Just one week ago, the script was flipped, as economists estimated a 60.4% chance the Fed would leave rates unchanged and a 39.6% chance rates would rise. The opening price of gold futures on **Tuesday, September 1, 2026**, was up 0.4% from Monday's closing price. Here's a look at how the opening gold price ",
+          "sourceGrade": "B"
+        }
+      ]
+    },
+    {
+      "query": "London gold spot price Kitco Investing.com 2026",
+      "dataType": "xauusd_alt",
+      "results": [
+        {
+          "title": "Gold Dec 26 (GC=F) Stock Price, News, Quote & History - Yahoo Finance",
+          "url": "https://finance.yahoo.com/quote/GC=F",
+          "snippet": "# Gold Dec 26 (GC=F) Stock Price, News, Quote & History - Yahoo Finance. Regular market price: 3,612.80 97.40 (2.77%) as of 2026-11-23 01:29 UTC. | Previous close | 3,515.40 |. | Day low | 3,552.30 |. | Day high | 3,629.60 |. | Average daily volume10 day | 188,071 |. | Expire date | 2026-12-29 |. | Fifty two week low | 3,502.90 |. | Fifty two week high | 5,586.20 |. | All time high | 5,586.20 |. | All time low | 255.00 |. | Fullday price | 3,612.80 |. | Fullday change percent | 2.77% |. | Fifty day average | 4,110.86 |. | Two hundred day average | 4,430.99 |. ### Chart previous close. | Last bar timestamp | 2026-11-23 01:29 UTC |. ### Quote unadjusted performance overview. #### Performance overview. | As of date | 2026-11-23 |. | Five days return | -6.23% |. | One month return | -9.86% |. ",
+          "sourceGrade": "B"
+        },
+        {
+          "title": "Gold Dec 26 (GC=F) Stock Price, News, Quote & History - Yahoo Finance",
+          "url": "https://ca.finance.yahoo.com/quote/GC%3DF",
+          "snippet": "# Gold Dec 26 (GC=F) Stock Price, News, Quote & History - Yahoo Finance. Regular market price: 3,515.40 -170.10 (-4.62%) as of 2026-11-20 21:59 UTC. | Previous close | 3,685.50 |. | Day low | 3,502.90 |. | Day high | 3,638.10 |. | Average daily volume10 day | 188,071 |. | Expire date | 2026-12-29 |. | Fifty two week low | 3,502.90 |. | Fifty two week high | 5,586.20 |. | All time high | 5,586.20 |. | All time low | 255.00 |. | Fullday price | 3,515.40 |. | Fullday change percent | -4.62% |. | Fifty day average | 4,110.86 |. | Two hundred day average | 4,430.99 |. ### Quote unadjusted performance overview. #### Performance overview. | As of date | 2026-11-20 |. | Five days return | -9.54% |. | One month return | -15.14% |. | Ytd return pct | -19.86% |. | One year total return | -13.90% |.",
+          "sourceGrade": "B"
+        },
+        {
+          "title": "Analysts Question Relevance Of London Gold Price Fix",
+          "url": "https://www.forbes.com/sites/kitconews/2013/11/26/analysts-question-relevance-of-london-gold-price-fix",
+          "snippet": "**(Kitco News) -** With regulators around the globe investigating the transparency of financial markets, some analysts and traders are wondering if it is time to transition away from the London gold price fixing. Jeffrey Nichols, managing director of American Precious Metals Advisors consultancy group and publisher of Nicholsongold.com, pointed out that the London gold price fix, also know as the London fix, is important because it is used around the world by mining companies, bullion dealers and jewelers to settle contracts. “The world of gold, like the global economy, is in a state of change where the traditional powerhouses, which are in New York and London and maybe Zurich are losing ground to emerging markets,” he said. Nichols added he doesn’t see anything nefarious in the current pr",
+          "sourceGrade": "B"
+        }
+      ]
+    },
+    {
+      "query": "COMEX gold futures close price today",
+      "dataType": "xauusd_alt2",
+      "results": [
+        {
+          "title": "COMEX Gold price information - FT.com",
+          "url": "https://markets.ft.com/data/commodities/tearsheet/summary?c=COMEX+Gold",
+          "snippet": "* Today's Change-26.80 / -0.69%. Data delayed at least 15 minutes, as of Nov 16 2026 09:45 GMT. | WTI Crude Oil As of Nov 16 2026 14:25 GMT. | Heating Oil As of Nov 16 2026 14:25 GMT. | Natural Gas As of Nov 16 2026 14:25 GMT. | Brent Crude Oil As of Nov 16 2026 14:25 GMT. | RBOB Gasoline As of Nov 16 2026 14:25 GMT. Commodity | Last price/ contract | Today's change | 1-year trend | Low52-weekHigh || Iron ore As of Nov 15 2026 18:43 GMT. | COMEX Gold As of Nov 16 2026 09:45 GMT. | Palladium As of Nov 16 2026 14:25 GMT. | Platinum As of Nov 16 2026 14:25 GMT. Commodity | Last price/ contract | Today's change | 1-year trend | Low52-weekHigh || Orange Juice As of Nov 16 2026 14:24 GMT. | Cocoa As of Nov 16 2026 14:25 GMT. | Sugar #11 As of Nov 16 2026 14:25 GMT.",
+          "sourceGrade": "B"
+        },
+        {
+          "title": "Comex Gold Settles 1.16% Lower at $4994.00 - WSJ",
+          "url": "https://www.wsj.com/finance/commodities-futures/gold-falls-as-rising-energy-prices-exacerbate-inflation-worries-865dc08b",
+          "snippet": "Front Month Comex Gold for March delivery lost $58.50 per troy ounce, or 1.16% to $4994.00 today. —Down for four consecutive sessions. Copyright ©2026 Dow Jones & Company, Inc. All Rights Reserved. This copy is for your personal, non-commercial use only. Distribution and use of this material are governed by our Subscriber Agreement and by copyright law. For non-personal use or to order multiple copies, please contact Dow Jones Reprints at 1-800-843-0008 or visit www.djreprints.com. https://www.wsj.com/finance/commodities-futures/gold-falls-as-rising-energy-prices-exacerbate-inflation-worries-865dc08b.",
+          "sourceGrade": "B"
+        },
+        {
+          "title": "Gold Futures Quotes - CME Group",
+          "url": "https://www.cmegroup.com/markets/metals/precious/gold.quotes.html",
+          "snippet": "| [](https://www.cmegroup.com/markets/metals/precious/gold.quotes.html) **NOV 2026** GCX6 | [Opt](https://www.cmegroup.com/markets/metals/precious/gold.quotes.options.html#optionProductId=192&expiration=2026-10-GCX6-102026) | [](https://www.cmegroup.com/apps/cmegroup/widgets/productLibs/esignal-charts.html?type=p&code=GC&title=Chart+-+Nov+2026+Gold&venue=1&monthYear=X6&year=2026&exchangeCode=XCEC&interval=1) | 3858.5 | -21.2 (-0.55%) | 3879.7 | 3862.0 | 3862.0 | 3832.5 | 165 | 02:42:56 CT 16 Nov 2026 |. | [](https://www.cmegroup.com/markets/metals/precious/gold.quotes.html) **FEB 2027** GCG7 | [Opt](https://www.cmegroup.com/markets/metals/precious/gold.quotes.options.html#optionProductId=192&expiration=2027-1-GCG7-12027) | [](https://www.cmegroup.com/apps/cmegroup/widgets/productLibs/esign",
+          "sourceGrade": "B"
+        }
+      ]
+    },
+    {
+      "query": "上海金 Au99.99 今日行情 2026",
+      "dataType": "shanghai_gold",
+      "results": [
+        {
+          "title": "彭博功能指南：在岸黄金供应短缺制造套利机会",
+          "url": "https://hk.finance.yahoo.com/news/%E5%BD%AD%E5%8D%9A%E5%8A%9F%E8%83%BD%E6%8C%87%E5%8D%97-%E5%9C%A8%E5%B2%B8%E9%BB%84%E9%87%91%E4%BE%9B%E5%BA%94%E7%9F%AD%E7%BC%BA%E5%88%B6%E9%80%A0%E5%A5%97%E5%88%A9%E6%9C%BA%E4%BC%9A-055130702.html",
+          "snippet": "# 彭博功能指南：在岸黄金供应短缺制造套利机会. 近几个月来，中国黄金进口放缓，导致国内供应趋紧。与此同时，投资黄金的需求强劲，而在岸金价高于离岸金价，提供了交易机会。. 黄金今年的强劲表现在很大程度上源于中国强劲的消费。在中国家庭和投资者疲于应对房地产行业旷日持久的危机、股市动荡和人民币走软之际，资金流向了被认为更安全的资产，推动金价升至历史高点。. * 在命令栏输入\"彭博行业研究 贵金属\"，选择\"BI PMETG - 彭博行业研究：贵金属开采（全球）\"。快捷方式为BI PMETG 。. * 点击\"数据资料库\"下的\"行业\"，然后选择上方\"贸易\"标签页。. * 点击\"中国大陆贸易\"下\"中国大陆非货币黄金总进口量(公斤)\"旁的线图图标。. * 点击右下角的\"选择其他数据\"灰色按钮。同时勾选\"香港至中国内地黄金净出口总计(公斤)\"。. * 将\"周期\"设为\"36月\"，轴设为\"多轴\"。. 中国的黄金净进口量在1月份触及高点后有所放缓，而香港的黄金出口也有所下降。最新海关数据显示，4月份海外实物黄金购买量降至136吨，较上月下降30%，为年内最低水平。. * 输入\"黄金\"并选择\"XAU Curncy - 金 美元即期\"。输入\"图\"并选择\"GP - 线性图\"。快捷方式为XAUUSD Curncy GP. * 点击红色工具栏中的\"修改\"，然后选择\"证券及数据\"。点击\"添加系列\"，然后选择\"至子图1\"。在琥珀色框中输入\"上海金\"，然后选择\"X7SCNY Curncy - Gold AU99.99/中国人民币交叉\" 。. * 再次点击\"添加系列\"，然后选择\"至新子图\"。在第一个\"证券\"琥珀框中添加X7SCNY Curncy，将\"价差\"设为\"价差(-)\"，然后在第二个证券琥珀色框中添加.xaucnyc G Index，用于追踪经货币和单位调整后的人民币金价。. * 点击\"颜色/样式\"，并将子图",
+          "sourceGrade": "B"
+        }
+      ]
+    },
+    {
+      "query": "上海黄金交易所 Au99.99 收盘价",
+      "dataType": "shanghai_gold_alt",
+      "results": [
+        {
+          "title": "上海黄金交易所黄金au9999价格实时行情--黄金t+d价格走势图-汇通网-Fx678.com",
+          "url": "https://quote.fx678.com/symbol/AU9999",
+          "snippet": "首 页 7x24快讯 行情 图形分析 国际外汇 国际黄金 全球指数 上海金 实物黄金 国际原油 人民币牌价 要闻 央行 美联储 欧洲央行 日本央行 英国央行 澳洲联储 新西兰联储 加拿大央行 特色图文 漫画财经 图解财经 看图识市 大佬指点 专题 推荐 持仓库存 国际组织 黄金组织 能源组织 中东局势 朝鲜半岛 国际投行 日历 财经日历 财经周历 美国数据 各国数据 CFTC持仓 分析 交易必读 交易提醒 头条 交易策略 财经早餐 技术分析 基本分析 黄金 原油 股市 大宗商品 期货 贵金属 能源 债市 外汇 欧元 英镑 日元 澳元 加元 美元 瑞郎 人民币 纽元 黄金 原油 期货 央行 评论 分析师认证 学院 期货直达 汇通财经APP 详情 登录 注册 我的服务 重置密码 退出 外汇 直盘 交叉盘 外汇牌价 汇率计算器 黄金 黄金主力合约 国际黄金 上海黄金交易所 实物黄金 股指债券 全球股指 亚洲股指 欧洲股指 美洲股指 国际债券 原油 原油主力合约 上海能源 纽约NYMEX 伦敦IPE 期货 期货主力合约 中金所 上期所 大商所 郑商所 夜盘 上海能源 银行 人民币汇率中间价 纸黄金 外盘 外盘主力合约 纽约COMEX 芝加哥CBOT 伦敦LME 行情中心 &gt; 上海金 &gt; 黄金9999 黄金9999 分时图 基本面分析&gt; 黄金、外汇、原油、期货多空提醒软件 K线图 基本面分析&gt; 日 周 月 5分 15分 30分 60分 4时 汇通财经 客户端 iPhone 苹果手机版下载 Android 安卓手机版下载 iPad 苹果平板版下载 易汇通 行情看盘软件系统 相关新闻 2026-11-21 02:30:26 上期所原油期货夜盘报588.20元人民币/桶，收跌幅度为0.36%。贵金属板块同步走弱，沪金夜盘收跌2.61%，沪银收跌6.60%。 2026",
+          "sourceGrade": "B"
+        },
+        {
+          "title": "黄金交易所",
+          "url": "https://www.sge.com.cn/h5_cpfw/Au9999H5",
+          "snippet": "# Au99.99. | 最小变动价位 | 0.01 元/克 |. | 交易时间 | 日间：9:00至15:30，夜间:20:00 至次日 02:30。 |. | 交割品种 | 标准重量 1 千克、成色不低于 99.99％的金锭 |. | 质量标准 | 经交易所认定的可提供标准金锭企业生产的符合交易所执行的《金锭》标准的实物，及伦敦金银市场协会（LBMA）认定的合格供货商生产的标准实物。 |. 买方报价时冻结全额货款，卖方报价时需要相应的可用库存，成交后黄金货权实时过户。目前对个人投资者免收黄金实物的仓储费。黄金实物一旦提取出库，不能重复入库和交易。. 2025-12-18  《上海黄金交易所现货大宗交易管理办法》（2025修订版）:   ###### 上海黄金交易所竞价交易细则（2019年11月修订稿）. 2019-11-29  上海黄金交易所竞价交易细则(2019年11月修订稿）. Copyright 2016 上海黄金交易所 All Right Reserved.",
+          "sourceGrade": "B"
+        },
+        {
+          "title": "黄金9999(AU9999)_最新价格_行情_走势图—东方财富网",
+          "url": "https://quote.eastmoney.com/unify/r/118.AU9999",
+          "snippet": "**上证**：- - - - (涨:**-** 平:**-** 跌:**-**) **深证**：- - - - (涨:**-** 平:**-** 跌:**-**). | 沪股通-资金流入- | 深股通-资金流入- | 港股通(沪)-资金流入- | 港股通(深)-资金流入- |. | 今开: - | 最高: - | 成交量: - | 买入价: - | 内盘: - | 振幅: - |. | 昨收: - | 最低: - | 成交额: - | 卖出价: - | 外盘: - | 量比: - |. 郑重声明：本网站所刊载的所有资料及图表仅供参考使用。投资者依据本网站提供的信息、资料及图表进行金融、证券等投资所造成的盈亏与本网站无关。本网站如因系统维护或升级而需暂停服务，或因线路及超出本公司控制范围的硬件故障或其它不可抗力而导致暂停服务，于暂停服务期间造成的一切不便与损失，本网站不负任何责任。. 信息网络传播视听节目许可证：0908328号 经营证券期货业务许可证编号：913101046312860336 违法和不良信息举报:021-61278686 举报邮箱：jubao@eastmoney.com. 沪ICP证:沪B2-20070217 网站备案号:沪ICP备05006054号-11  沪公网安备 31010402000120号 版权所有:东方财富网 意见与建议:4000300059/952500. 关于我们 可持续发展 广告服务 供应商平台 联系我们 诚聘英才 法律声明 隐私保护 征稿启事 友情链接.",
+          "sourceGrade": "B"
+        }
+      ]
+    },
+    {
+      "query": "黄金ETF 518880 最新净值 涨跌幅",
+      "dataType": "etf_nav",
+      "results": [
+        {
+          "title": "黄金ETF(518880)_基金最新净值_中财网",
+          "url": "https://quote.cfi.cn/quote_518880.html",
+          "snippet": "代码表 基金概况 基金最新净值 基金收益分配 基金管理 基金档案 基金净值 基金投资组合(持股) 基金公开信息 基金财报全文 公告全文 黄金ETF(518880) 7.61↓ -0.09 -1.23% 2026-11-19 15:00:02 今 开 : 7.66 最 高 : 7.67 振 幅 :1.66% 换手率:0.00% 昨 收 :7.71 最 低 : 7.54 成交量:5532944手 成交额:421391.9万元 -- 收益分配: -- 所属行业： 商品型 中位市盈率：-- 扣除后中位市盈率：-- 分时 日K 周K 月K 季K 年K 净值 选择指标 MACD KDJ RSI ASI BIAS BOLL ARBR CCI CR DMA DMI EMV EXPMA MIKE OBV PSY ROC TRIX VR WR WVAD 注意：本页面行情存在延时，交易请以交易所实时价格为准，数值仅供参考，据此入市风险自担。 涨跌排名 涨跌排名(A股) 1447 换手排名(A股) 5581 总 股 本 0.00亿股 流 通 股 本 0.00亿股 (商品型)涨跌前八名 山证晋中公投瑞阳供热REIT 6.27 +0.44 +7.58% 华泰紫金南京建邺产业园REIT 2.01 +0.10 +5.11% 中信建投沈阳国际软件园REIT 2.10 +0.10 +4.84% 建信中关村产业园REIT 1.21 +0.05 +3.95% 中金重庆两江产业园REIT 2.24 +0.08 +3.90% 中银上证科创板50成份ETF 1.32 +0.05 +3.85% 博时津开科工产业园REIT 2.22 +0.08 +3.83% 国泰海通东久新经济产业园REIT 2.97 +0.10 +3.42% (商品型)涨跌后八名 鹏华创新动力LOF 1.19 -0.10 -7.71% 科创建信LOF 1",
+          "sourceGrade": "B"
+        },
+        {
+          "title": "黄金ETF(518880)_基金最新净值_中财网",
+          "url": "https://data.cfi.cn/quote_518880.html",
+          "snippet": "代码表 基金概况 基金最新净值 基金收益分配 基金管理 基金档案 基金净值 基金投资组合(持股) 基金公开信息 基金财报全文 公告全文 黄金ETF(518880) 7.28↓ -0.33-4.34% 2026-11-20 15:00:02 今 开 : 7.32 最 高 : 7.34 振 幅 :2.05% 换手率:0.00% 昨 收 :7.61 最 低 : 7.18 成交量:1.042697E+07手 成交额:755717万元 --收益分配:-- 所属行业： 商品型 中位市盈率：--扣除后中位市盈率：-- 分时 日K 周K 月K 季K 年K 净值 选择指标 MACD KDJ RSI ASI BIAS BOLL ARBR CCI CR DMA DMI EMV EXPMA MIKE OBV PSY ROC TRIX VR WR WVAD 注意：本页面行情存在延时，交易请以交易所实时价格为准，数值仅供参考，据此入市风险自担。 涨跌排名 涨跌排名(A股) 2173 换手排名(A股) 5582 总股本 0.00亿股 流通股本 0.00亿股 (商品型)涨跌前八名 中信建投沈阳国际软件园REIT 2.22 +0.12 +5.71% 科创银华LOF 1.55 +0.08 +5.38% 国泰海通临港创新智造产业园REIT 3.01 +0.13 +4.58% 中航易商仓储物流REIT 1.82 +0.07 +4.12% 博时津开科工产业园REIT 2.30 +0.08 +3.69% 国泰价值LOF 3.41 +0.12 +3.59% 国泰海通东久新经济产业园REIT 3.07 +0.10 +3.51% 嘉实物美消费REIT 3.08 +0.10 +3.49% (商品型)涨跌后八名 嘉实欣荣LOF 0.79 -0.07 -7.71% 景顺长城全球半导体芯片产业股票(QDII-LOF)-A-CNY ",
+          "sourceGrade": "B"
+        },
+        {
+          "title": "黄金ETF(518880)_基金最新净值_中财网",
+          "url": "https://quote.cfi.cn/quote.aspx?stockid=16035",
+          "snippet": "| 基金概况 基金最新净值 基金收益分配 基金发行 基金管理 基金档案 基金净值 基金投资组合(持股) 基金公开信息 基金财报全文 公告全文 | | | | | | | | | | | | | | | | | | | | | | | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | | 黄金ETF(518880) 2026-11-17官方净值:7.910元涨跌:0.36% 2025年07月21日最新公告：华安易富黄金交易型开放式证券投资基金2025年第2季度报告(更多) * 行情 * 净值 * 累计净值 * 一年回报 * 二年回报 * 五年回报 点击查看大图 | | | | | | --- | --- | | 回报率（混合型基金）2026-11-17 | | | 一周回报率:-5.77% | 同类排行:509 | 741 | | 一月回报率:-7.71% | 同类排行:347 | 599 | | 一年回报率:-- | 同类排行:- | | 三年回报率:73.27% | 同类排行:57 | 2215 | | | | | | --- | --- | --- | | 十大重仓股 | | | | 股票名称 | 占净值比例 | 今日涨跌 | | | | | --- | | | | 518880基金收益分配图 | | | | | | | | --- | --- | | 黄金ETF(518880)基金档案>>详细 | | | 基金名称 | 黄金ETF | | 基金代码 | 518880 | | 投资类型 | 契约型开放式 | | 投资风格 | -- | | 发行总份额(份) | 1208486400.00 | |",
+          "sourceGrade": "B"
+        }
+      ]
+    },
+    {
+      "query": "US dollar index DXY today",
+      "dataType": "dxy",
+      "results": [
+        {
+          "title": "US Dollar Index (DXY) Today – Live Chart & History",
+          "url": "https://marketsgrid.com/us-dollar-index",
+          "snippet": "# US Dollar Index (DXY) Today. The ICE US Dollar Index: the dollar's value against a basket of six major currencies (euro 57.6%, yen, pound, Canadian dollar, krona, Swiss franc), March 1973 = 100. 101.73index points+0.12 (+0.12%). Daily reference·Single source··Checked Oct 23, 2026, 14:14 UTC·Status. 38.2% below the record 164.72 of Feb 25, 1985 · higher than 70% of month-end levels since 1971. ## US Dollar Index (DXY)chart. +2.82% since Oct 23, 2025. | 1 day | Oct 23, 2026 | 101.61 | +0.12 | +0.12% | — |. | 6 months | Apr 23, 2026 | 98.80 | +2.93 | +2.97% | — |. ## About the us dollar index (dxy) price. The ICE US Dollar Index (DXY) measures the dollar against six currencies: the euro (57.6% of the index), the Japanese yen (13.6%), the British pound (11.9%), the Canadian dollar (9.1%), th",
+          "sourceGrade": "B"
+        },
+        {
+          "title": "DXY Today: US Dollar Index Live Chart & Weights - Ozelinx",
+          "url": "https://ozelinx.io/asset/capitalcom-dxy",
+          "snippet": "# US Dollar Index (DXY) Today. DXY today: the US Dollar Index measures the dollar against six currencies with fixed ICE weights (EUR 57.6%, JPY 13.6%, GBP 11.9%, CAD 9.1%, SEK 4.2%, CHF 3.6%); the live chart is at the top of this page. US Dollar Index (DXY) is a US dollar index in the Rates & dollar group. At 2026-11-12 20:40 UTC the delayed Yahoo Finance DX-Y.NYB quote was 103.182 USD (+0.26% on the day), within a 52-week range of 95.55 – 103.242. ## What is US Dollar Index? The US Dollar Index (DXY) was about 103.18 at 2026-11-12 20:40 UTC (Yahoo Finance delayed snapshot, +0.26% on the day). The live chart is at the top of this page. ### What is the US Dollar Index (DXY)? At 2026-11-12 20:40 UTC the delayed Yahoo Finance quote for DX-Y.NYB was 103.18 (+0.26% on the day). | **US Dollar In",
+          "sourceGrade": "B"
+        },
+        {
+          "title": "US Dollar Index (DXY): Live Value and Chart | Yatırımcı.AI",
+          "url": "https://yatirimci.ai/en/commodity/us-dollar-index-dxy",
+          "snippet": "## US Dollar Index (DXY) Today. # US Dollar Index (DXY). As of November 20, 2026, 00:36, the US dollar index is 103.946; +0.06% on the day, +2.16% over the past month. US dollar index rose 3.66% over the past year. The price was about 100.276 a year ago and is 103.946 today. The price changed +4.81% over six months, +0.46% over the past week. As of November 20, 2026, 00:36, the US dollar index is 103.946. ### How much has US dollar index changed over the past month?+. US dollar index rose 2.16% over the past month; a month ago the price was about 101.748. ### How much has US dollar index changed over the past year?+. US dollar index rose 3.66% over the past year; a year ago the price was about 100.276. ### How much has US dollar index changed over six months?+. US dollar index rose 4.81% o",
+          "sourceGrade": "B"
+        }
+      ]
+    },
+    {
+      "query": "US 10 year treasury yield TIPS real yield today",
+      "dataType": "us10y",
+      "results": [
+        {
+          "title": "10-Year 'Real' Treasury Yield Reaches 1%, Spelling Trouble for ...",
+          "url": "https://www.wsj.com/livecoverage/stock-market-news-today-09-15-2022/card/10-year-real-treasury-yield-reaches-1-spelling-trouble-for-stocks-jZs0hwAmyVSpeh5fVZo6",
+          "snippet": "This is currently close to its 2022 high at 3.46%. TIPS yields are widely seen as an important gauge of financial conditions since they show what the floor is",
+          "sourceGrade": "B"
+        },
+        {
+          "title": "U.S. 10 Year Treasury Note Price & News - WSJ | TMUBMUSD10Y",
+          "url": "https://www.wsj.com/market-data/quotes/bond/BX/TMUBMUSD10Y",
+          "snippet": "- 1 Day Range 4.909 - 5.052. - 52 Week Range (Yield) 3.923 - 5.368. Nov 15Nov 16Nov 17Nov 18Nov 19Nov 20. - Prior Close (Yield) 5.048. - Germany 10 Year 0.83%. Oct 26Nov 2Nov 9Nov 16. | Last 5 Days | OPEN | HIGH | LOW | CLOSE |. | U.S. 10 Year | 1 0/32 | 4.917% |. | Sweden 10 Year | 0.784 | 3.004% |. | Spain 10 Year | 0.545 | 3.905% |. | Portugal 10 Year | 0.636 | 3.768% |. | Netherlands 10 Year | 0.825 | 3.390% |. | Italy 10 Year | 0.607 | 4.398% |. | France 10 Year | 0.480 | 4.875% |. | Belgium 10 Year | 0.566 | 4.309% |. | Australia 10 Year | 0.181 | 4.951% |.",
+          "sourceGrade": "B"
+        },
+        {
+          "title": "U.S. Treasury Bond Rates – Forbes Advisor",
+          "url": "https://www.forbes.com/advisor/investing/treasury-rates",
+          "snippet": "Treasury securities are regarded as some of the safest investments. They’re backed by the full faith and credit of the U.S. government and provide a reliable way to earn low risk returns. ## Treasury Bill Rates Today. The one-month Treasury bill yield was 4.10% as of November 18, 2026, the latest data available. The yield for the 12-month Treasury bill, also referred to as the 52-week T-bill, was 4.62% as of November 18, 2026. That’s up by 2 basis points from the previous day. The highest that the 12-month Treasury bill traded in the past year was 4.65% on November 12, 2026. Treasury bill yields are generally quoted on an annualized basis. They reflect what you’d earn annually if you continuously invested at the same rate for a year. The one-month T-bill currently yields an annualized 4.10",
+          "sourceGrade": "B"
+        }
+      ]
+    }
+  ]
+}

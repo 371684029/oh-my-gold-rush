@@ -1,0 +1,198 @@
+{
+  "timestamp": "2026-11-12T02:00:22.848Z",
+  "date": "2026-11-12",
+  "queries": [
+    {
+      "query": "gold price XAUUSD spot today 2026",
+      "dataType": "xauusd",
+      "results": [
+        {
+          "title": "Gold price today, Friday, September 4, 2026",
+          "url": "https://finance.yahoo.com/personal-finance/investing/article/gold-price-today-friday-september-4-2026-gold-price-lifts-ahead-of-jobs-report-105540094.html",
+          "snippet": "Sep 4, 2026 — Gold futures opened at $4522 per troy ounce on Friday, September 4, 2026, The price of gold is pretty steady this morning at $4,521.40 per troy",
+          "sourceGrade": "B"
+        },
+        {
+          "title": "Gold prices today, Monday, October 19, 2026: Little change in gold prices as oil sailed to May highs",
+          "url": "https://finance.yahoo.com/personal-finance/investing/article/gold-prices-today-monday-october-19-2026-little-change-in-gold-prices-as-oil-sailed-to-may-highs-112123151.html",
+          "snippet": "Gold (GC=F) December futures opened at **$4,185** per troy ounce on **Monday, October 19, 2026**, up 0.1% from Friday's closing price. Gold prices opened this morning at $4,185, in line with Friday's close. Gold prices haven't opened in the $4,200 range since last Monday. On Friday, oil prices first reached past $110 a barrel for the first time since May. Brent crude (BZ=F) prices were still over $110 at the open this morning, but have slid back following the announcement that President Trump is waiving sanctions and tariffs on Russia in hopes of boosting their oil exports. The two main gold prices investors should know about are spot prices and gold futures prices. ### The spot price. The spot price of gold is the current market price per ounce for physical gold as a raw material, sometim",
+          "sourceGrade": "B"
+        },
+        {
+          "title": "Gold prices today, Thursday, July 2, 2026: Prices break above $4,100 following a disappointing June jobs report",
+          "url": "https://finance.yahoo.com/personal-finance/investing/article/gold-prices-today-thursday-july-2-2026-prices-break-above-4100-following-a-disappointing-june-jobs-report-120224733.html",
+          "snippet": "4. Best Places for Loans. # Gold prices today, Thursday, July 2, 2026: Prices break above $4,100 following a disappointing June jobs report. Gold (GC=F) August futures opened at **$4,049.20** per troy ounce on **Thursday, July 2, 2026**, down 0.8% from Wednesday's closing price. The price of gold moved up this morning, trading at **$4,140.90 as of 9:44 a.m. ET.**. Analysts expected the economy to add 115,000 jobs last month and the unemployment rate to remain at 4.3% for the fourth consecutive month. The opening price of gold futures on **Thursday, July 2, 2026**, was down 0.8% from Wednesday's close. Here's a look at how the opening gold price has changed versus last week, month, and year:. A gold IRA is a specialty form of self-directed IRA that's designed for gold and other precious met",
+          "sourceGrade": "B"
+        }
+      ]
+    },
+    {
+      "query": "London gold spot price Kitco Investing.com 2026",
+      "dataType": "xauusd_alt",
+      "results": [
+        {
+          "title": "Gold Dec 26 (GC=F) Stock Price, News, Quote & History - Yahoo Finance",
+          "url": "https://finance.yahoo.com/quote/GC=F",
+          "snippet": "# Gold Dec 26 (GC=F). Regular market price: 3,987.40 -13.10 (-0.33%) as of 2026-11-12 01:49 UTC. ### Summary detail. | Previous close | 4,000.50 |. | Day low | 3,973.50 |. | Day high | 4,005.90 |. | Average daily volume10 day | 187,396 |. | Expire date | 2026-12-29 |. | Fifty two week low | 3,879.30 |. | Fifty two week high | 5,586.20 |. | All time high | 5,586.20 |. | All time low | 255.00 |. | Fullday price | 3,987.40 |. | Fullday change percent | -0.33% |. | Fifty day average | 4,214.20 |. | Two hundred day average | 4,478.39 |. ### Quote unadjusted performance overview. #### Performance overview. | As of date | 2026-11-12 |. | Five days return | -3.07% |. | One month return | -4.85% |. | Ytd return pct | -9.09% |. | One year total return | -3.13% |.",
+          "sourceGrade": "B"
+        },
+        {
+          "title": "Gold Dec 26 (GC=F) Stock Price, News, Quote & History - Yahoo Finance",
+          "url": "https://ca.finance.yahoo.com/quote/GC%3DF",
+          "snippet": "# Gold Dec 26 (GC=F). Regular market price: 4,064.80 -48.70 (-1.18%) as of 2026-11-06 15:56 UTC. ### Summary detail. | Previous close | 4,113.50 |. | Day low | 4,035.10 |. | Day high | 4,116.20 |. | Average daily volume10 day | 177,700 |. | Expire date | 2026-12-29 |. | Fifty two week low | 3,879.30 |. | Fifty two week high | 5,586.20 |. | All time high | 5,586.20 |. | All time low | 255.00 |. | Fullday price | 4,064.80 |. | Fullday change percent | -1.18% |. | Fifty day average | 4,237.96 |. | Two hundred day average | 4,490.87 |. ### Quote unadjusted performance overview. #### Performance overview. | As of date | 2026-11-06 |. | Five days return | 4.26% |. | One month return | -2.92% |. | Ytd return pct | -7.33% |. | One year total return | 1.80% |.",
+          "sourceGrade": "B"
+        },
+        {
+          "title": "KITCO NEWS INTERVIEW: Gold Prices to Bounce Higher ...",
+          "url": "https://www.forbes.com/sites/kitconews/2013/07/10/kitco-news-interview-gold-prices-to-bounce-higher-as-jewelry-demand-picks-up-investor-slack-macquarie",
+          "snippet": "final London gold fix at $1,192. Spot prices are modestly higher and as of 2:20 p.m. EDT was trading at $1,262.90 an ounce, up $12.20 on the",
+          "sourceGrade": "B"
+        }
+      ]
+    },
+    {
+      "query": "COMEX gold futures close price today",
+      "dataType": "xauusd_alt2",
+      "results": [
+        {
+          "title": "Comex Gold Settles 2.38% Lower at $4519.50 - WSJ",
+          "url": "https://www.wsj.com/finance/commodities-futures/gold-edges-higher-amid-signs-of-resilience-627248e3",
+          "snippet": "This copy is for your personal, non-commercial use only. Distribution and use of this material are governed by. our Subscriber Agreement and by copyright law. For non-personal use or to order multiple copies, please contact. Dow Jones Reprints at 1-800-843-0008 or visit www.djreprints.com. https://www.wsj.com/finance/commodities-futures/gold-edges-higher-amid-signs-of-resilience-627248e3. # Comex Gold Settles 2.38% Lower at $4519.50. Front Month Comex Gold for May delivery lost $110.40 per troy ounce, or 2.38% to $4519.50 today. —Largest one day dollar and percentage decline since Thursday, April 2, 2026. Copyright ©2026 Dow Jones & Company, Inc. All Rights Reserved. ## Videos. ### Most Popular News. ### Most Popular. ### Further Reading. ### Basic Materials Roundup: Market Talk. ### Preci",
+          "sourceGrade": "B"
+        },
+        {
+          "title": "Gold Slides But Hopes For Iran War’s End Could Help Support Prices - WSJ",
+          "url": "https://www.wsj.com/finance/commodities-futures/gold-rises-amid-hopes-for-more-u-s-iran-talks-cf413f2c",
+          "snippet": "1409 ET – Both gold and silver futures finish the day lower, with front-month gold closing down 0.3% to $4,785.40 a troy ounce while silver falls 1.1% to $78.606/oz. While down today, support is seen longer-term for precious metals as a resolution to the war in Iran looks possible. “The movement in gold has been supported by a context in which investors are seeking a balance between risk assets and safe-haven instruments,” says Antonio Di Giacomo of XS.com in a note. He adds that gold has shown resilience in higher volatility trading in recent weeks, but the attitude towards precious metals remains more leaning towards speculation than being a safe-haven choice. ### Comex Gold Settles 0.30% Lower at $4785.40. Front Month Comex Gold for April delivery lost $14.60 per troy ounce, or 0.30% to",
+          "sourceGrade": "B"
+        },
+        {
+          "title": "Comex Gold Ends the Quarter 3.30% Higher at $4155.60 - WSJ",
+          "url": "https://www.wsj.com/finance/commodities-futures/gold-steady-markets-await-u-s-economic-data-f233fc21",
+          "snippet": "This copy is for your personal, non-commercial use only. Distribution and use of this material are governed by. our Subscriber Agreement and by copyright law. For non-personal use or to order multiple copies, please contact. Dow Jones Reprints at 1-800-843-0008 or visit www.djreprints.com. https://www.wsj.com/finance/commodities-futures/gold-steady-markets-await-u-s-economic-data-f233fc21. # Comex Gold Ends the Quarter 3.30% Higher at $4155.60. Front Month Comex Gold for October delivery gained $132.70 per troy ounce, or 3.30% to $4155.60 this quarter. —Largest one quarter net and percentage gain since the first quarter of 2026. Copyright ©2026 Dow Jones & Company, Inc. All Rights Reserved. ## Videos. ### Most Popular News. ### Most Popular. ### Further Reading. ### Gold Settles Lower Ahea",
+          "sourceGrade": "B"
+        }
+      ]
+    },
+    {
+      "query": "上海金 Au99.99 今日行情 2026",
+      "dataType": "shanghai_gold",
+      "results": [
+        {
+          "title": "上海黄金交易所黄金板料Au99.99今日价格 (2026年7月20日）_黄金行情价格_91金属网",
+          "url": "https://hq.91jinshu.com/huangjin/202607/52704.html",
+          "snippet": "Title: 上海黄金交易所黄金板料Au99.99今日价格 (2026年7月20日）_黄金行情价格_91金属网\n# 上海黄金交易所黄金板料Au99.99今日价格 (2026年7月20日）. 上海黄金交易所黄金板料Au99.99今日价格 (2026年7月20日）,上海黄金交易所黄金板料Au99.99今日价格（2026年7月20日）金条产品产品价格价格单位上海黄金交易所黄金板料au99.99874.88元/克. | 上海**黄金**交易所**黄金**板料Au99.99今日价格（2026年7月20日） | | |. | 上海黄金交易所黄金板料au99.99 | 874.88 | 元/克 |. 黄金  黄金板料  au9999    上海黄金交易所黄金板料Au99.99今日价格（2026年7月20日）金条产品产品价格价格单位上海黄金交易所黄金板料au99.99874.88元/克. 客服电话：021-60820701、15000687998（微信号）. COPYRIGHT © 91金属网 版权所有 沪B2-20210258 沪ICP备09016038号-9.",
+          "sourceGrade": "B"
+        },
+        {
+          "title": "au99.99今日价格 - 搜狗搜索",
+          "url": "https://www.sogou.com/web?user_ip=90.254.189.135&s_from=hint_last&bh=1&hintidx=0&query=au99.99%E4%BB%8A%E6%97%A5%E4%BB%B7%E6%A0%BC&sessiontime=1779608730143&w=01020600&interation=&interV=kKIOkrELjbkRmLkElbkTkKIMkrELjboImLkEk74TkKIRmLkEk78TkKILkY%3D%3D_-115092183&htdbg=on&ie=utf8",
+          "snippet": "**相关推荐** au99.99%真黄金吗 99.999%白汞的价格 au99.99实时价格 上海黄金au99.99今日价格 au99.99价格走势 au99.99最新价格 au99.99中国黄金价格 au99.99现货价格 au9999实时行情 金砖au999.9 au99.99多少钱一克 au999实时价格 au99.99回收价格 黄金au99.99价格明细 今日实时金价查询. ### *今日*贺利氏贵金属*报价*最新*价格行情*表-CBC金属网. 获取*今日*贺利氏贵金属*报价*最新*价格**行情*表。本页面提供了*Au*:*99.99*%、Ag:*99.99*%等品位的现货*价格*，含最低价、最高价、均价（美元/盎司）及付款方式... CBC金属网https://www.cbcie.com/c...2026-09-15. ### *今日*上海黄金交易所贵金属汇总最新*价格行情*表-CBC金属网. 获取*今日*上海黄金交易所贵金属汇总最新*价格**行情*表。本页面提供了*Au*:*99.99*%、*Au*:99.95%等品位的现货*价格*，含最低价、最高价、均价（元/克）及付款... ### *au99.99*黄金回收多少钱一克 au99.99黄金回收*价格*表2026年-CRD克徕... 2026年*AU99.99*黄金回收*价格*表多少钱一克？ AU就是黄金的学名。黄金在元素周期表里叫AUrum，缩写就是AU。99.99代表纯度。简单说，就是10000克... CRD钻戒官网https://www.crd.cn/h...2026-09-20. ### *AU*9999黄金*价格今日*最新价多少钱一克 *AU*9999黄金*价格今日*查询表... *AU*9999黄金*价格**今日*最新价多少钱一克？ *AU*9999黄金*价格*是所有黄金材质中最贵的，因为*AU*",
+          "sourceGrade": "B"
+        },
+        {
+          "title": "au99.99今日价格 - 搜狗搜索",
+          "url": "https://www.sogou.com/web?user_ip=89.238.165.246&s_from=hint_up&bh=1&sessiontime=1773099483622&w=01020600&interation=&interV=kKIOkrELjbkRmLkElbkTkKIMkrELjboImLkEk74TkKIRmLkEk78TkKILkY%3D%3D_-115092183&htdbg=on&ie=utf8&hintidx=7&query=au99.99%E4%BB%8A%E6%97%A5%E4%BB%B7%E6%A0%BC",
+          "snippet": "**相关推荐** au99.99%真黄金吗 99.999%白汞的价格 au99.99今日价格查询 au99.99实时价格 上海黄金au99.99今日价格 au99.99价格走势 au99.99最新价格 au99.99中国黄金价格 au99.99现货价格 au9999实时行情 金砖au999.9 au99.99多少钱一克 au999今日金价 au999.9黄金价格 au999实时价格. ### *今日*贺利氏贵金属*报价*最新*价格行情*表-CBC金属网. ### 2026年11月10*日今日*金价银价黄金最新*价格*. 上海黄金交易所*Au99.99*早盘一度摸到887.50元/克,午后跟随国际盘回落,日盘收在881.00元/克;白银T+D日盘收12519元/千克.进入夜间交易,外盘金银再度拉升,国内夜盘跟涨,10日凌晨02:30 Au99.99收882.80元/克. ### *au99.99*黄金回收多少钱一克 au99.99黄金回收*价格*表2026年-CRD克徕... ### *AU*9999黄金*价格**今日*最新价多少钱一克 *AU*9999黄金*价格**今日*查询表... ### 延时*行情*-上海黄金交易所. ### ...金价每克跌了30元 入手时机来了吗？|美联储|国际金价|金价走势|终端... ### 2024年6月26日：全球黄金市场动态与品牌*价格*一览\\_显示\\_波动\\_投资. ### 现货足金*Au99.99*涨至每克277.69元\\_中国经济网——国家经济门户. ### *今日*上海黄金交易所贵金属汇总最新*价格行情*表-CBC金属网.",
+          "sourceGrade": "B"
+        }
+      ]
+    },
+    {
+      "query": "上海黄金交易所 Au99.99 收盘价",
+      "dataType": "shanghai_gold_alt",
+      "results": [
+        {
+          "title": "上海黄金交易所au99.99 - 搜狗搜索",
+          "url": "https://www.sogou.com/web?user_ip=51&bh=1&hintidx=7&query=%E4%B8%8A%E6%B5%B7%E9%BB%84%E9%87%91%E4%BA%A4%E6%98%93%E6%89%80au99.99&w=01020600&sessiontime=1773099483622&interation=&interV=kKIOkrELjbkRmLkElbkTkKIMkrELjboImLkEk74TkKIRmLkEk78TkKILkY%3D%3D_-115092183&htdbg=on&ie=utf8&s_from=hint_middle",
+          "snippet": "**相关推荐** au99.99%真黄金吗 黄金含量999.9%是什么意思 足金999.99%是什么意思 99.94%金属钠多少钱一公斤 99.9%是什么黄金 中国黄金au99.99 上海黄金国际交易中心 上海黄金交易所首页 黄金au99.99和au999.9区别 上海黄金官方交易app 易金通上海黄金交易所 au99.99黄金价格走势 黄金au99.99价格明细 上海黄金交易所现货 上海黄金交易所td. **相关推荐** au99.99%真黄金吗 黄金含量999.9%是什么意思 足金999.99%是什么意思 99.94%金属钠多少钱一公斤 99.9%是什么黄金 中国黄金au99.99 上海黄金国际交易中心 上海黄金交易所首页 黄金au99.99和au999.9区别 上海黄金官方交易app 易金通上海黄金交易所 au99.99黄金价格走势 黄金au99.99价格明细 上海黄金交易所现货 上海黄金交易所td. ### 现货实盘合约-*上海黄金交易所*. *Au99.99* *交易*单位 10克/手 全额*交易* 保证金比例 30 % 涨跌停板 *交易*时间 日间:9:00至15:30,夜间:20:00 至次日 02:30。 查看详情 Pt99.95 交易单位 1千克/手 全额交易 保证金比... cite 上海黄金交易所 2026-10-23. 人民财讯3月23日电,3月23日,上海黄金交易所Au99.99黄金合约价格进一步大幅下挫,上午盘中已跌破1000元/克。. 中国黄金au99.99黄金au99.99和au999.9区别黄金au99.99和au999.9哪个好au黄金9999实时价格黄金au99.99价格明细au99.99黄金价格走势上海黄金交易所今日实时行情au99.99黄金回收多少钱一克24k99上海黄金交易所. ### 今日*上海黄金交易所黄金*最新价格行情表-C",
+          "sourceGrade": "B"
+        },
+        {
+          "title": "【股票论坛】上海黄金交易所au99.99的话题与回复及上海黄金交易所au99.99的讨论_股票技术论坛",
+          "url": "https://www.55188.com/keywords-%E4%B8%8A%E6%B5%B7%E9%BB%84%E9%87%91%E4%BA%A4%E6%98%93%E6%89%80au99.99.html",
+          "snippet": "Title: 【股票论坛】上海黄金交易所au99.99的话题与回复及上海黄金交易所au99.99的讨论_股票技术论坛\n# 上海黄金交易所au99.99. ## 国内金价涨至历史新高 首次登上190元/克. 受国际市场油价触及历史新高、美元兑欧元跌至历史新低等多种因素影响，29日，国内黄金价格涨至历史新高，首次登上了190元／克的台阶。上海黄金交易所主要为私人投资的黄金Au100g最高价一度达到了191.10元／克。 　　29日，上海黄金交易所黄金Au99.95收盘于189.93元／克，上涨3.25元／克，共成交5168公斤；黄金Au99.99收 ... ## 国内黄金现货和期货价格均震荡小涨. 受国际金价冲高回落影响，周一国内黄金现货和期货价格均以震荡为主，小幅上涨。现货方面，上海黄金交易所各品种均呈现窄幅度波动状态，交投较为活跃，并一举突破了213元/克的历史纪录。其中，品种AU99.99收盘报213.09元/克，比上一交易日(1月25日)收盘上涨1.24元/克或0.59%，盘中最高213.15元/克，最低211.78元/克，成交 ... ## 百姓黄金投资渠道选择多. 俗话说：买涨不买跌。金价越是一路走高，普通百姓越按捺不住投资黄金的热情。盘点下来，现在供老百姓投资黄金的渠道已经较为丰富，非实物和实物金投资构成了两大基本体系。至于投资多少为宜？专家表示，一般家庭配置资产比例的10%就足够了。 　　银行的“纸黄金”一直是这类投资品的主角。 　　继兴业银行之后，11月6 ... ## 金价破4500美元 银价涨约150% 黄金白银还能追高吗？. 行至年末，黄金、白银开启强势单边上涨模式，价格双双再创新高。 　　12月24日，伦敦现货黄金有史以来首次站上4500美元/盎司；伦敦现货白银自12月23日站上70美元/盎司后，24日一举突破72美元/盎司，同样刷新历史纪录。今年以来",
+          "sourceGrade": "B"
+        },
+        {
+          "title": "【股票论坛】上海黄金交易所Au99.99现货价格的话题与回复及上海黄金交易所Au99.99现货价格的讨论_股票技术论坛",
+          "url": "https://www.55188.com/keywords-%E4%B8%8A%E6%B5%B7%E9%BB%84%E9%87%91%E4%BA%A4%E6%98%93%E6%89%80Au99.99%E7%8E%B0%E8%B4%A7%E4%BB%B7%E6%A0%BC.html",
+          "snippet": "Title: 【股票论坛】上海黄金交易所Au99.99现货价格的话题与回复及上海黄金交易所Au99.99现货价格的讨论_股票技术论坛\n# 上海黄金交易所Au99.99现货价格. ## 国内黄金现货和期货价格均震荡小涨. 受国际金价冲高回落影响，周一国内黄金现货和期货价格均以震荡为主，小幅上涨。现货方面，上海黄金交易所各品种均呈现窄幅度波动状态，交投较为活跃，并一举突破了213元/克的历史纪录。其中，品种AU99.99收盘报213.09元/克，比上一交易日(1月25日)收盘上涨1.24元/克或0.59%，盘中最高213.15元/克，最低211.78元/克，成交 ... ## 金假暴涨行情　还能做多远. 国际现货金价昨日突破每盎司900美元国内金价再创历史新高 　　昨天，国际金价成功攻破900美元关口，昨天下午15点左右，国际黄金价格为903美元，而截止到记者发稿时止，国际金价最高达到每盎司908美元。随着国际金价的上扬，国内黄金价格一路飙升，上海黄金交易所黄金AU99.95S收盘于211.02元/克，黄金AU99.99收盘于211.18元 ... ## 金价破4500美元 银价涨约150% 黄金白银还能追高吗？. 行至年末，黄金、白银开启强势单边上涨模式，价格双双再创新高。 　　12月24日，伦敦现货黄金有史以来首次站上4500美元/盎司；伦敦现货白银自12月23日站上70美元/盎司后，24日一举突破72美元/盎司，同样刷新历史纪录。今年以来，国际金价累计涨幅超70%，银价暴涨约150%。在外盘带动下，国内金价同步突破关键大关，上 ... ## 牛市黄金显现\"熊态\" 国际金价眨眼跌破750美元. 分析师认为黄金调整尚未完结，建议投资者等待入市时机 　　牛气冲天的黄金风光不再，不仅800美元关口失守，连750美元这一重要\"防线\"也被突破，令不少多头损失惨重，牛市黄金显现\"熊态\"",
+          "sourceGrade": "B"
+        }
+      ]
+    },
+    {
+      "query": "黄金ETF 518880 最新净值 涨跌幅",
+      "dataType": "etf_nav",
+      "results": [
+        {
+          "title": "黄金ETF(518880)_基金最新净值_中财网",
+          "url": "https://quote.cfi.cn/quote.aspx?stockid=16035&client=phone",
+          "snippet": "[![Image 1: 中财网](https://img.cfi.cn/pic/cficback.jpg)](https://sj.cfi.cn/)[切换到 电脑版](https://quote.cfi.cn/quote.aspx?stockid=16035&lm=outlinejj&client=pc) 中财网 市场▼排行▼自选股 查询:![Image 2](https://quote.cfi.cn/Image/ok.png)[取消](javascript:void(0);). 2026-11-06 官方净值:8.254 元 涨跌:-1.76% 2025年07月21日最新公告：[华安易富黄金交易型开放式证券投资基金2025年第2季度报告](https://cfi.cn/newspage.aspx?id=&client=phone)[(更多)](https://gg.cfi.cn/jjcbgg/16035/518880.html?client=phone) [行情](https://quote.cfi.cn/quote.aspx?stockid=16859)净值 累计净值 一年回报 二年回报 [![Image 3: 点击查看大图](https://quote.cfi.cn/drawprice.aspx?stockid=16035&type=fund&style=small&f=9&w=350&h=222)](https://quote.cfi.cn/bigimage.aspx?stockid=16035&type=fund&ct=big&w=800&h=500) [![Image 4](https://quoteimg.cfi.cn/Styles/Image/long24.png)](https://quote.cfi.cn/quote.aspx?stockid=16035",
+          "sourceGrade": "B"
+        },
+        {
+          "title": "黄金ETF(518880)_基金最新净值_中财网",
+          "url": "https://quote.cfi.cn/quote.aspx?stockid=16035",
+          "snippet": "| |  |  | | --- | --- | | 中财网 | 切换到  电脑版 |  |  |  |  |  |  |  |  |  | | --- | --- | --- | --- | --- | --- | --- | --- | | 中财网 |  | 市场 | ▼ | 排行 | ▼ | 自选股 |  |     |  |  |  |  | | --- | --- | --- | --- | | 查询: |  |  | 取消;) | |. | 2026-10-29官方净值:8.224元涨跌:-0.43% | | | |. | 行情 | 净值 | 累计净值 | 一年回报 | 二年回报 |. | 基金净值 | 投资组合(持股) | 财报全文 | 公告全文 |. | 黄金ETF(518880)基金投资组合(持股)>>详细 | | | | | | |. | 截止日期 | 股票代码 | 股票名称 | 股票名称 | 数量(万股) | 持有市值(万元) | 占净值比 |. #### 转至黄金ETF（518880）行情首页.",
+          "sourceGrade": "B"
+        },
+        {
+          "title": "黄金ETF(518880)_基金最新净值_中财网",
+          "url": "https://quote.cfi.cn/quote.aspx?stockid=16035&lm=jjjz&client=pc",
+          "snippet": "| 基金概况  基金最新净值  基金收益分配  基金发行  基金管理  基金档案  基金净值  基金投资组合(持股)  基金公开信息  基金财报全文  公告全文 |  | |  | | --- | |  | | 518880基金收益分配图 | |  | | |  |  | | --- | --- | | 黄金ETF(518880)基金档案>>详细 | | | 基金名称 | 黄金ETF | | 基金代码 | 518880 | | 投资类型 | 契约型开放式 | | 投资风格 | -- | | 发行总份额(份) | 1208486400.00 | | 成立日期 | 2013-07-18 | | 基金托管人 | 中国建设银行股份有限公司 | | 基金管理人 | 华安基金管理有限公司 | | 基金类型 | 混合型基金 | | 投资目标 | 紧密跟踪国内黄金现货价格的表现。 | | 基金经理 | 许之彦 | | |  | | |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | | |  |  |  |  |  |  |  | | --- | --- | --- | --- | --- | --- | --- | | 黄金ETF(518880)基金投资组合(持股)>>详细 | | | | | | | | 截止日期 | 股票代码 | 股票名称 | 股票名称 | 数量(万股) | 持有市值(万元) | 占净值比 | | 518880基金投资组合(持股)图 | | |.",
+          "sourceGrade": "B"
+        }
+      ]
+    },
+    {
+      "query": "US dollar index DXY today",
+      "dataType": "dxy",
+      "results": [
+        {
+          "title": "U.S. Dollar Index (DXY) (DXY) Index Price Today - The Wall Street Journal",
+          "url": "https://www.wsj.com/market-data/index/dxy",
+          "snippet": "# U.S. Dollar Index (DXY). U.S. Stock Market Will Likely Struggle to Regain October Peak. ## Key U.S. Indexes. | S&P 500 | 7,353.73 | Down -334.89 | -4.36% |. | Nasdaq Composite | 24,315.00 | Down -1,421.52 | -5.52% |. | Barron's 400 | 1,545.18 | 0.00 | 0.00% |. ## Key Global Indexes. | The Global Dow (World) | 6,946.11 | Down -46.63 | -0.67% |. | DJ Global ex U.S. | All Ordinaries | 9,132.7 | Down -72.5 | -0.79% |. | S&P/ASX | 9,008.5 | Down -56.6 | -0.62% |. | S&P CNX Nifty | 24,536.60 | Up +576.00 | +2.40% |. | E-Mini S&P 500 | $7,388.50 | Up +$5.50 | +0.07% |. | E-Mini Nasdaq 100 | $27,008.00 | Up +$256.00 | +0.96% |. | Euro Stoxx 50 Futures | €6,182.00 | Down -€56.00 | -0.90% |. | FTSE 100 Futures | £10,690.00 | Down -£104.00 | -0.96% |.",
+          "sourceGrade": "B"
+        },
+        {
+          "title": "U.S. Dollar Index (DXY) Price & News",
+          "url": "https://www.wsj.com/market-data/quotes/index/DXY/historical-prices",
+          "snippet": "U.S. Dollar Index (DXY) Day Range 102.21 - 102.47 52 Week Range 95.55 - 102.94 (01/27/26 - 10/14/26) OPEN HIGH LOW CLOSE … are delayed at least 15 minutes.",
+          "sourceGrade": "B"
+        },
+        {
+          "title": "US Dollar Index (DX-Y.NYB) Charts, Data & News - Yahoo Finance",
+          "url": "https://finance.yahoo.com/quote/DX-Y.NYB",
+          "snippet": "# US Dollar Index (DX-Y.NYB). Regular market price: 102.88 -0.03 (-0.03%) as of 2026-11-12 01:28 UTC. ### Summary detail. | Average daily volume10 day | 0 |. | Fifty two week low | 95.55 |. | Fifty two week high | 102.95 |. | All time high | 164.72 |. | All time low | 70.70 |. | Fullday change percent | -0.03% |. | Fifty day average | 101.17 |. | Two hundred day average | 99.78 |. ### Quote unadjusted performance overview. #### Performance overview. | As of date | 2026-11-12 |. | Five days return | 0.57% |. | One month return | 0.29% |. | Ytd return pct | 4.68% |. | One year total return | 3.42% |.",
+          "sourceGrade": "B"
+        }
+      ]
+    },
+    {
+      "query": "US 10 year treasury yield TIPS real yield today",
+      "dataType": "us10y",
+      "results": [
+        {
+          "title": "Jump in Inflation-Adjusted Treasury Yields Is a Threat to ...",
+          "url": "https://www.wsj.com/livecoverage/stock-market-today-dow-sp-500-nasdaq-05-15-2026/card/jump-in-inflation-adjusted-treasury-yields-is-a-threat-to-stocks-iYuJ3Z2TS3nw1YnvOJuA",
+          "snippet": "The nominal 10-year Treasury yield is famously a benchmark for borrowing costs across the economy. But the 10-year TIPS yield suggests what",
+          "sourceGrade": "B"
+        },
+        {
+          "title": "U.S. 10 Year Treasury Note Price & News - WSJ | TMUBMUSD10Y",
+          "url": "https://www.wsj.com/market-data/quotes/bond/BX/TMUBMUSD10Y",
+          "snippet": "| U.S. 10 Year | 0/32 | 4.864% |. **Stocks:** Real-time U.S. stock quotes reflect trades reported through Nasdaq only; comprehensive quotes and volume reflect trading in all markets and are delayed at least 15 minutes. **Indexes:** Index quotes may be real-time or delayed as per exchange requirements; refer to time stamps for information on any delays. **Markets Diary:** Data on U.S. Overview page represent trading in all U.S. markets and updates until 8 p.m. See Closing Diaries table for 4 p.m. closing data. FactSet (a) does not make any express or implied warranties of any kind regarding the data, including, without limitation, any warranty of merchantability or fitness for a particular purpose or use; and (b) shall not be liable for any errors, incompleteness, interruption or delay, act",
+          "sourceGrade": "B"
+        },
+        {
+          "title": "U.S. Treasury Bond Rates – Forbes Advisor",
+          "url": "https://www.forbes.com/advisor/investing/treasury-rates",
+          "snippet": "*   [Under 30](https://www.forbes.com/under30/). *   [Over 50](https://www.forbes.com/over-50/). *   [Investing](https://www.forbes.com/investing/). *   [Markets](https://www.forbes.com/markets/). *   [Advisor](https://www.forbes.com/advisor/). *   [30 Under 30 2023](https://www.forbes.com/30-under-30/2023/). [Advisor](https://www.forbes.com/advisor/). *   [Investing](https://www.forbes.com/advisor/investing/). *   [Taxes](https://www.forbes.com/advisor/taxes/). *   [advisor](https://www.forbes.com/advisor/). *   [Investing](https://www.forbes.com/advisor/investing/). TIPS can have lower yields than conventional Treasury bonds but are a popular way to protect bond investments from the negative impacts of [inflation](https://www.forbes.com/advisor/investing/current-inflation-rate/). | [E*TR",
+          "sourceGrade": "B"
+        }
+      ]
+    }
+  ]
+}
