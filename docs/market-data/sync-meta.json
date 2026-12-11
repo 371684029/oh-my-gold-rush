@@ -1,10 +1,10 @@
 {
   "schemaVersion": 2,
-  "lastSyncedAt": "2026-12-10T06:21:11.437Z",
+  "lastSyncedAt": "2026-12-11T08:21:05.506Z",
   "lastMode": "incremental",
   "dateRange": {
-    "from": "2021-12-10",
-    "to": "2026-12-10"
+    "from": "2021-12-13",
+    "to": "2026-12-11"
   },
   "tradingDays": 1253,
   "monthlyBars": 316,
@@ -22,19 +22,19 @@
     "monthly25y": "ok"
   },
   "liveQuotes": {
-    "xauUsd": 3773.81,
-    "hfGcUsd": 3795.26,
-    "anchorDiffPct": 0.57,
-    "shanghaiCny": 810.3,
-    "usdCny": 6.6711,
-    "etf518880": 7.7,
-    "updatedAt": "2026-12-10T06:20:37Z"
+    "xauUsd": 3711.28,
+    "hfGcUsd": 3729.67,
+    "anchorDiffPct": 0.5,
+    "shanghaiCny": 790,
+    "usdCny": 6.6784,
+    "etf518880": 7.47,
+    "updatedAt": "2026-12-11T08:20:54Z"
   },
   "obsDates": {
-    "gold": "2026-12-10",
-    "tips": "2026-12-08",
-    "us10y": "2026-12-08",
-    "cpi": "2026-10-01",
+    "gold": "2026-12-11",
+    "tips": "2026-12-09",
+    "us10y": "2026-12-09",
+    "cpi": "2026-11-01",
     "dxy": "2026-12-04",
     "cftc": null
   },
