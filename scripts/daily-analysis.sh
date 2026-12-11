@@ -18,7 +18,17 @@ LOG_FILE="$LOG_DIR/daily-$(date +%Y-%m-%d).log"
 echo "[$(date '+%Y-%m-%d %H:%M:%S')] GoldRush 每日分析开始" >> "$LOG_FILE" 2>&1
 
 # 拉取最新代码（网络失败不阻断）
-git pull --rebase >> "$LOG_FILE" 2>&1 || true
+# 用 fetch + merge --ff-only 而非 pull --rebase：本机 opencode.jsonc 常年有未提交改动，
+# 未提交改动会让 `pull --rebase` 直接拒绝执行（历史上 149/177 天静默失败）。
+# --ff-only 保留无关的本地改动；若云端也改了同一文件则干净中止，不会留冲突标记。
+git fetch origin >> "$LOG_FILE" 2>&1 || true
+UPSTREAM="$(git rev-parse --abbrev-ref --symbolic-full-name @{u} 2>/dev/null || true)"
+if [ -n "$UPSTREAM" ]; then
+  git merge --ff-only "$UPSTREAM" >> "$LOG_FILE" 2>&1 \
+    || echo "[$(date '+%Y-%m-%d %H:%M:%S')] ⚠️ 本地有改动或与云端分叉，跳过自动更新（不阻断分析）" >> "$LOG_FILE" 2>&1
+else
+  echo "[$(date '+%Y-%m-%d %H:%M:%S')] ⚠️ 未配置 upstream，跳过自动更新" >> "$LOG_FILE" 2>&1
+fi
 # 每次均构建确保 dist/ 与 src/ 一致
 echo "[$(date '+%Y-%m-%d %H:%M:%S')] 编译..." >> "$LOG_FILE" 2>&1
 npm run build >> "$LOG_FILE" 2>&1
