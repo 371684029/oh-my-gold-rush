@@ -400,12 +400,11 @@ export function buildPredictionTrackStats(
   };
 }
 
-/** 写入 docs/ 供 Web 直接读取 */
+/** 写入 `<docsDir>/goldrush-stats-latest.json` 供 Web 直接读取（docsDir 已含 docs 层级，勿再拼接） */
 export function savePredictionTrackJson(
   stats: PredictionTrackStats,
-  projectRoot: string = process.cwd(),
+  docsDir: string = path.join(process.cwd(), 'docs'),
 ): string {
-  const docsDir = path.join(projectRoot, 'docs');
   if (!fs.existsSync(docsDir)) fs.mkdirSync(docsDir, { recursive: true });
   const out = path.join(docsDir, 'goldrush-stats-latest.json');
   fs.writeFileSync(out, JSON.stringify(stats, null, 2), 'utf-8');

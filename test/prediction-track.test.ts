@@ -1,6 +1,10 @@
 import { describe, it, expect } from 'vitest';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import {
   formatPredictionTrackMarkdown,
+  savePredictionTrackJson,
   type PredictionTrackStats,
 } from '../src/utils/prediction-track';
 
@@ -103,5 +107,22 @@ describe('prediction-track formatters', () => {
     const md = formatPredictionTrackMarkdown(withMid);
     expect(md).toContain('中期(20日)命中');
     expect(md).toContain('**60%**');
+  });
+});
+
+describe('savePredictionTrackJson', () => {
+  it('第二参数即 docs 目录，直接写入其中而非再嵌套一层 docs', () => {
+    const tmpDocs = fs.mkdtempSync(path.join(os.tmpdir(), 'goldrush-docs-'));
+    try {
+      const out = savePredictionTrackJson(sampleStats(), tmpDocs);
+      expect(out).toBe(path.join(tmpDocs, 'goldrush-stats-latest.json'));
+      expect(fs.existsSync(out)).toBe(true);
+      // 回归：曾把 docs 目录当 projectRoot 传入，写出 <docs>/docs/goldrush-stats-latest.json
+      expect(fs.existsSync(path.join(tmpDocs, 'docs'))).toBe(false);
+      const parsed = JSON.parse(fs.readFileSync(out, 'utf-8')) as PredictionTrackStats;
+      expect(parsed.llm.hitRate).toBe(70);
+    } finally {
+      fs.rmSync(tmpDocs, { recursive: true, force: true });
+    }
   });
 });
