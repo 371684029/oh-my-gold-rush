@@ -137,7 +137,13 @@ export class GoldPricesRepo {
         shanghai_low = COALESCE(gold_prices.shanghai_low, excluded.shanghai_low),
         etf_nav = COALESCE(gold_prices.etf_nav, excluded.etf_nav),
         etf_change = COALESCE(gold_prices.etf_change, excluded.etf_change),
-        dollar_index = COALESCE(gold_prices.dollar_index, excluded.dollar_index),
+        dollar_index = CASE
+          WHEN gold_prices.dollar_index IS NOT NULL
+            AND gold_prices.dollar_index >= 70 AND gold_prices.dollar_index <= 118
+            THEN gold_prices.dollar_index
+          WHEN excluded.dollar_index IS NOT NULL THEN excluded.dollar_index
+          ELSE NULL
+        END,
         us10y_yield = COALESCE(gold_prices.us10y_yield, excluded.us10y_yield),
         tips_yield = COALESCE(gold_prices.tips_yield, excluded.tips_yield),
         gvz = COALESCE(gold_prices.gvz, excluded.gvz),

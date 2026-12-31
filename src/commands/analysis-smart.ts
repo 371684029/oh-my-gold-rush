@@ -5,7 +5,7 @@ import { ReportsRepo } from '../db/reports.js';
 import { GoldPricesRepo } from '../db/gold-prices.js';
 import { forwardFillCloses, latestDeviationFromMA, pickMacroSeries } from '../utils/price-series.js';
 import { detectMacroRegime } from '../utils/macro-regime.js';
-import { buildSmartReport, parseReportJson } from '../utils/smart-analysis.js';
+import { buildSmartReport, isCompleteAnalysisReport, parseReportJson } from '../utils/smart-analysis.js';
 import { buildScoreBreakdown } from '../utils/score-breakdown.js';
 import { buildJudgeVerdict } from '../utils/judge-verdict.js';
 import { evaluateDataQualityGate } from '../utils/data-quality-gate.js';
@@ -48,11 +48,14 @@ export async function runSmartAnalysis(
   const db = getDb();
   const reportsRepo = new ReportsRepo(db);
   const today = todayDate();
-  const prevRow = reportsRepo.getRecent(14).find(r => r.date < today);
+  const prevRow = reportsRepo.getRecent(14).find((row) => {
+    if (row.date >= today) return false;
+    return isCompleteAnalysisReport(parseReportJson(row.reportJson));
+  });
   if (!prevRow) return null;
 
   const previous = parseReportJson(prevRow.reportJson);
-  if (!previous) return null;
+  if (!isCompleteAnalysisReport(previous)) return null;
 
   let goldDeviation: number | null = null;
   try {

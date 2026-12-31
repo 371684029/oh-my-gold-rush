@@ -34,4 +34,8 @@ describe('伦敦金锚定门槛', () => {
   it('偏差 0.3% 时保留原价', () => {
     expect(shouldPreferAnchor(3575.74, 3585.69, GOLD_ANCHOR_PREFER_PCT)).toBe(false);
   });
+
+  it('偏差达到 1% 时改用锚定', () => {
+    expect(shouldPreferAnchor(101, 100, GOLD_ANCHOR_PREFER_PCT)).toBe(true);
+  });
 });

@@ -18,5 +18,5 @@ export function shouldPreferAnchor(
 ): boolean {
   if (anchor == null || !Number.isFinite(anchor) || anchor <= 0) return false;
   if (current == null || !Number.isFinite(current) || current <= 0) return true;
-  return anchorDeviationPct(current, anchor) > maxDevPct;
+  return anchorDeviationPct(current, anchor) >= maxDevPct;
 }

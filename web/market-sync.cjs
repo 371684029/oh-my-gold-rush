@@ -118,6 +118,14 @@ function todayShanghaiDate() {
   }).format(new Date());
 }
 
+function calendarLagDays(fromDate, toDate) {
+  if (!fromDate || !toDate) return null;
+  const from = Date.parse(`${fromDate}T00:00:00Z`);
+  const to = Date.parse(`${toDate}T00:00:00Z`);
+  if (!Number.isFinite(from) || !Number.isFinite(to)) return null;
+  return Math.round((to - from) / 86400000);
+}
+
 function yearsAgoDate(years = 5) {
   const d = new Date();
   d.setUTCFullYear(d.getUTCFullYear() - years);
@@ -1211,7 +1219,7 @@ async function syncMarketData(opts = {}) {
         sources: {
           yahooGold: goldMap.size > 0
             ? 'ok'
-            : (lastRow?.date && lastRow.date >= sinceDate ? 'fallback_ok' : 'degraded'),
+            : (lastRow?.date && (calendarLagDays(lastRow.date, today) ?? 99) <= 4 ? 'fallback_ok' : 'degraded'),
           yahooMacro: dxyMap.size > 0 ? 'ok' : 'degraded',
           fred: fredTips.map.size > 0 ? 'ok' : 'degraded',
           liveGold: liveSpot ? 'ok' : (sinaGc ? 'fallback_sina' : 'degraded'),

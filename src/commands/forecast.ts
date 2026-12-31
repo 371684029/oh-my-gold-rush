@@ -47,7 +47,13 @@ export async function forecastCommand(options: ForecastCliOptions): Promise<numb
   const ledgerPath = getForecastLedgerPath(docsDir);
 
   if (options.seal) {
-    const releaseLock = acquireRunLock('forecast-seal');
+    let releaseLock: () => void;
+    try {
+      releaseLock = acquireRunLock('forecast-seal');
+    } catch (err) {
+      console.error(`❌ ${err instanceof Error ? err.message : err}`);
+      return 1;
+    }
     try {
       return sealForecast(options, forecastEngine, records, monthlyRecords, ledgerPath);
     } finally {

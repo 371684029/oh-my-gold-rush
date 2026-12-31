@@ -60,3 +60,21 @@ export function parseReportJson(json: string): GoldAnalysisReport | null {
     return null;
   }
 }
+
+/**
+ * 账本可以从 meta 补出只有分数的行。这种行能进历史列表和命中统计，
+ * 但不能拿来做 diff、Smart 复用或较昨日差分。
+ */
+export function isCompleteAnalysisReport(
+  report: GoldAnalysisReport | null | undefined,
+): report is GoldAnalysisReport {
+  return Boolean(
+    report
+    && report.marketData
+    && typeof report.technical?.score === 'number'
+    && typeof report.fundamental?.score === 'number'
+    && typeof report.sentiment?.score === 'number'
+    && report.rebuttal
+    && typeof report.overall?.score === 'number',
+  );
+}

@@ -207,7 +207,23 @@ export async function fetchLiveAnchors(): Promise<{
 
   const gold = goldApi ?? sinaGold;
   // dollar_index 只接受 ICE 量纲。宽美元不得回填进同一字段。
-  const dxy = dxySina && dxySina.price >= 70 && dxySina.price <= 118 ? dxySina : null;
+  // 新浪 DINIW 失败时回落 Yahoo DX-Y.NYB，仍然只收 ICE，不回落 FRED 宽美元。
+  let dxy = dxySina && dxySina.price >= 70 && dxySina.price <= 118 ? dxySina : null;
+  if (!dxy) {
+    const { fetchDxyLive } = await import('./yahoo-live.js');
+    const yahooDxy = await fetchDxyLive().catch(() => null);
+    if (yahooDxy) {
+      dxy = {
+        symbol: 'DX-Y.NYB',
+        price: yahooDxy.price,
+        previousClose: yahooDxy.previousClose,
+        change: yahooDxy.change,
+        timestamp: yahooDxy.timestamp,
+        date: yahooDxy.date,
+        source: 'Yahoo Finance DX-Y.NYB',
+      };
+    }
+  }
   const sgePremiumUsd = computeSgePremiumUsd(sinaShanghai?.price, gold?.price, usdcny?.price);
 
   return { gold, dxy, us10y, us2y, tips, shanghai: sinaShanghai, etf: sinaEtf, usdcny, sgePremiumUsd };

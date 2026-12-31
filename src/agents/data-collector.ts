@@ -323,7 +323,7 @@ export class DataCollectorAgent extends BaseAgent {
           if (shouldPreferAnchor(current.value, anchor.price, maxDev)) {
             const dev = (Math.abs(current.value - anchor.price) / anchor.price) * 100;
             console.warn(
-              `  ⚠️ ${label}: LLM抽价 ${current.value} 与直连锚定 ${anchor.price} 偏差 ${dev.toFixed(1)}% > ${maxDev}%，锚定优先`,
+              `  ⚠️ ${label}: LLM抽价 ${current.value} 与直连锚定 ${anchor.price} 偏差 ${dev.toFixed(1)}% ≥ ${maxDev}%，锚定优先`,
             );
             return { price: toPrice(anchor), replaced: current };
           }

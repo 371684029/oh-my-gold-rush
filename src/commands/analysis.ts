@@ -32,7 +32,7 @@ import { GoldPricesRepo } from '../db/gold-prices.js';
 import { ensureGoldPriceHistory, MIN_TRADING_ROWS_FOR_ANALYSIS } from '../utils/ensure-gold-history.js';
 import { priceSeriesProxyNote, spotProxyDeviationWarning } from '../utils/price-semantics.js';
 import { evaluateAnalysisGate } from '../utils/analysis-gate.js';
-import { buildSmartReport, parseReportJson } from '../utils/smart-analysis.js';
+import { isCompleteAnalysisReport, parseReportJson } from '../utils/smart-analysis.js';
 import { buildRecentReportsContext } from '../utils/report-history-context.js';
 import { loadPreviousReflect } from './reflect.js';
 import { formatReflectPromptContext } from '../utils/weekly-reflect.js';
@@ -122,7 +122,13 @@ export async function analysisCommand(options: {
   detail: boolean;
   quantFallback?: boolean;
 }): Promise<number> {
-  const releaseLock = acquireRunLock('analysis');
+  let releaseLock: () => void;
+  try {
+    releaseLock = acquireRunLock('analysis');
+  } catch (err) {
+    console.error(`❌ ${err instanceof Error ? err.message : err}`);
+    return 1;
+  }
   try {
     return await analysisCommandLocked(options);
   } finally {
@@ -704,8 +710,9 @@ async function analysisCommandLocked(options: {
   try {
     for (const row of reportsRepo.getRecent(21)) {
       if (row.date >= today) continue;
-      previousReport = parseReportJson(row.reportJson);
-      if (previousReport) {
+      const parsed = parseReportJson(row.reportJson);
+      if (isCompleteAnalysisReport(parsed)) {
+        previousReport = parsed;
         prevDate = row.date;
         break;
       }
