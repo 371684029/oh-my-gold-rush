@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 
@@ -111,8 +112,10 @@ describe('web/forecast-data + web/forecast-engine (5-year fused real dataset)', 
   it('distinguishes AI-report fused days from live-market-only days honestly', () => {
     const fcLatest = forecastEngine.buildDailyGoldForecast(records)!;
     expect(fcLatest.asOf >= '2026-11-26').toBe(true);
-    expect(fcLatest.hasAiReport).toBe(false);
-    expect(fcLatest.filename).toBeNull();
+    const latestHasReport = fs.existsSync(path.join(DOCS_DIR, `goldrush-analysis-${fcLatest.asOf}.md`));
+    expect(fcLatest.hasAiReport).toBe(latestHasReport);
+    if (!latestHasReport) expect(fcLatest.filename).toBeNull();
+    else expect(fcLatest.filename).toBe(`goldrush-analysis-${fcLatest.asOf}.md`);
     expect(fcLatest.spot.cnySource).toBe('shanghai');
     expect(fcLatest.totalTradingDays).toBe(records.length);
 
@@ -200,7 +203,8 @@ describe('web/forecast-data + web/forecast-engine (5-year fused real dataset)', 
     const archive = forecastEngine.buildDailyForecastArchive(records, 30);
     expect(archive.length).toBe(30);
     expect(archive[0]!.date).toBe(records[records.length - 1]!.date);
-    expect(archive[0]!.hasAiReport).toBe(false);
+    const latestHasReport = fs.existsSync(path.join(DOCS_DIR, `goldrush-analysis-${archive[0]!.date}.md`));
+    expect(archive[0]!.hasAiReport).toBe(latestHasReport);
     expect(archive.some(a => a.hasAiReport)).toBe(true);
     expect(archive[archive.length - 1]!.actual5dPct).not.toBeNull();
   });

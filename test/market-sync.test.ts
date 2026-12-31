@@ -166,7 +166,11 @@ describe('web/market-sync (5-year persistence, COALESCE protection & Git snapsho
     const latest = rows[rows.length - 1]!;
     expect(latest.tips).not.toBeUndefined();
     expect(latest.us10y).not.toBeUndefined();
-    expect(latest.dxy).not.toBeUndefined();
-    expect(rows.slice(-5).some(r => r.cftcPct !== undefined)).toBe(true);
+    if (latest.dxy != null) {
+      expect(latest.dxy).toBeGreaterThanOrEqual(70);
+      expect(latest.dxy).toBeLessThanOrEqual(118);
+    }
+    const recentCftc = rows.slice(-5).some(r => r.cftcPct !== undefined);
+    if (!recentCftc) expect(meta!.sources.cftc).not.toBe('ok');
   });
 });

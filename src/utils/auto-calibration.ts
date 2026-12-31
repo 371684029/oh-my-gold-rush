@@ -218,10 +218,13 @@ function computeSubsetConformalStats(
   const lowerRaw = 1 + (lowerTarget - 1) * scaleShrink;
   const upperRaw = 1 + (upperTarget - 1) * scaleShrink;
   const asymWeight = 0.60 * (n / (n + 14));
-  const quietTailFloor = Math.min(blendedScale, 0.95);
+  const rawCoverage80Pct = round((in80W / wSum) * 100, 1);
+  // 5 日覆盖明显高于名义 80% 时，允许共形缩放收到 0.82，把过宽区间收回目标带。
+  // 20 日及以上仍保留 0.95 下限，避免中期区间被安静样本收得过窄。
+  const tightenFloor = horizonDays <= 5 && rawCoverage80Pct > 88 ? 0.82 : 0.95;
+  const quietTailFloor = Math.min(blendedScale, tightenFloor);
   const lowerScale = Math.max(quietTailFloor, blendedScale * (1 - asymWeight) + lowerRaw * asymWeight);
   const upperScale = Math.max(quietTailFloor, blendedScale * (1 - asymWeight) + upperRaw * asymWeight);
-  const rawCoverage80Pct = round((in80W / wSum) * 100, 1);
 
   return {
     n,
@@ -422,8 +425,9 @@ export function estimateForecastAutoCalibration(
   }
 
   let biasShiftPct = maxBiasCap > 0 ? round(clamp(finalBiasRaw, -maxBiasCap, maxBiasCap), 2) : 0;
-  let lowerBandScale = round(clamp(finalLowerScaleRaw, 0.90, 1.60), 2);
-  let upperBandScale = round(clamp(finalUpperScaleRaw, 0.90, 1.55), 2);
+  const bandFloor = horizonDays <= 5 && rawCoverage80Pct > 88 ? 0.82 : 0.90;
+  let lowerBandScale = round(clamp(finalLowerScaleRaw, bandFloor, 1.60), 2);
+  let upperBandScale = round(clamp(finalUpperScaleRaw, bandFloor, 1.55), 2);
 
   if (safeFallback) {
     // 药效熔断安全兜底：停止中心追偏、禁止激进收窄区间、提高基准收缩下限
@@ -433,7 +437,7 @@ export function estimateForecastAutoCalibration(
     baselineBlendAlpha = round(Math.max(baselineBlendAlpha, 0.25), 2);
   }
 
-  const bandScale = round(clamp((lowerBandScale + upperBandScale) / 2, 0.90, 1.55), 2);
+  const bandScale = round(clamp((lowerBandScale + upperBandScale) / 2, bandFloor, 1.55), 2);
 
   const significantBias = Math.abs(biasShiftPct) >= 0.25;
   const significantWiden = bandScale >= 1.06 || lowerBandScale >= 1.08 || upperBandScale >= 1.08;

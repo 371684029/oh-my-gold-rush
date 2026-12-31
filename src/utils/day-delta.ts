@@ -6,6 +6,7 @@
 // 3. 驱动归因只报有数字的变化（金价/利率/美元/flow），不编造
 
 import type { GoldAnalysisReport } from '../types/analysis.js';
+import { isDollarScaleBreak } from './dollar-index.js';
 import type { GoldPriceRecord } from '../types/market.js';
 import type { DualScoreVerdict } from './dual-score.js';
 import { extractPreviousTargetPct } from './position-recommend.js';
@@ -96,7 +97,19 @@ export function buildDriverMoves(
   // 实际利率升 → 黄金承压
   push('tips', '实际利率(TIPS)', prevPrice?.tipsYield, currPrice?.tipsYield, '%', d => (d > 0 ? 'headwind' : 'supportive'), 2);
   push('us10y', '美债10Y', prevPrice?.us10yYield, currPrice?.us10yYield, '%', d => (d > 0 ? 'headwind' : 'supportive'), 2);
-  push('dxy', '美元指数', prevPrice?.dollarIndex, currPrice?.dollarIndex, '', d => (d > 0 ? 'headwind' : 'supportive'), 2);
+  if (isDollarScaleBreak(prevPrice?.dollarIndex, currPrice?.dollarIndex)) {
+    moves.push({
+      key: 'dxy',
+      label: '美元指数',
+      before: prevPrice?.dollarIndex ?? null,
+      after: currPrice?.dollarIndex ?? null,
+      delta: null,
+      unit: '',
+      goldBias: 'neutral',
+    });
+  } else {
+    push('dxy', '美元指数', prevPrice?.dollarIndex, currPrice?.dollarIndex, '', d => (d > 0 ? 'headwind' : 'supportive'), 2);
+  }
   push('flow', '主力综合分', prevFlowScore, currFlowScore, '', d => (d > 0 ? 'supportive' : 'headwind'), 0);
 
   // 按 |Δ| 排序，重要变化在前
@@ -108,7 +121,8 @@ function summarizeDrivers(drivers: DriverMove[]): string {
   if (!drivers.length) return '宏观驱动较昨日无明显数字变化';
   const top = drivers.slice(0, 3).map(d => {
     const sign = d.goldBias === 'supportive' ? '利多' : d.goldBias === 'headwind' ? '利空' : '中性';
-    return `${d.label}${fmtDelta(d.delta!, d.unit === '%' || d.unit === '' ? 2 : 1)}${d.unit}（${sign}）`;
+    if (d.delta == null) return `${d.label}口径变化（${sign}）`;
+    return `${d.label}${fmtDelta(d.delta, d.unit === '%' || d.unit === '' ? 2 : 1)}${d.unit}（${sign}）`;
   });
   return top.join('；');
 }
@@ -271,7 +285,8 @@ export function formatDayDeltaMarkdown(d: DayDelta): string {
   if (d.drivers.length) {
     for (const dr of d.drivers.slice(0, 5)) {
       const bias = dr.goldBias === 'supportive' ? '利多金' : dr.goldBias === 'headwind' ? '利空金' : '中性';
-      lines.push(`  - ${dr.label}：${dr.before}${dr.unit} → ${dr.after}${dr.unit}（${fmtDelta(dr.delta!, 2)}，${bias}）`);
+      const deltaText = dr.delta == null ? '口径变化，不计涨跌' : fmtDelta(dr.delta, 2);
+      lines.push(`  - ${dr.label}：${dr.before}${dr.unit} → ${dr.after}${dr.unit}（${deltaText}，${bias}）`);
     }
   }
   if (d.trackHint) {

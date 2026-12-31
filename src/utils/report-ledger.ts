@@ -118,7 +118,7 @@ function parseLedgerLines(filePath: string): unknown[] {
 export function parseReportLedgerRow(raw: unknown): ReportLedgerRow | null {
   if (!raw || typeof raw !== 'object') return null;
   const r = raw as Record<string, unknown>;
-  if (typeof r.id !== 'number' || !Number.isInteger(r.id) || r.id <= 0) return null;
+  if (typeof r.id !== 'number' || !Number.isInteger(r.id) || r.id === 0) return null;
   if (typeof r.reportJson !== 'string' || r.reportJson.length === 0) return null;
   return {
     schemaVersion: LEDGER_SCHEMA_VERSION,
@@ -246,9 +246,75 @@ function readReportRows(db: Database.Database): ReportLedgerRow[] {
     FROM analysis_reports
     ORDER BY id ASC
   `).all() as unknown[];
-  return raw
+  const rows = raw
     .map(parseReportLedgerRow)
     .filter((r): r is ReportLedgerRow => r !== null);
+  const byDate = new Map<string, ReportLedgerRow>();
+  const undated: ReportLedgerRow[] = [];
+  for (const row of rows) {
+    if (!row.date) {
+      undated.push(row);
+      continue;
+    }
+    const prev = byDate.get(row.date);
+    if (!prev || row.id > prev.id) byDate.set(row.date, row);
+  }
+  return [...undated, ...byDate.values()].sort((a, b) => a.id - b.id);
+}
+
+/** 稳定的负 id，避免和本机 AUTOINCREMENT 正 id 抢 getByDate。 */
+export function syntheticReportId(date: string): number {
+  return -Number(date.replace(/-/g, ''));
+}
+
+function backfillMissingReportRows(docsDir: string, existing: ReportLedgerRow[]): ReportLedgerRow[] {
+  const have = new Set(existing.map(r => r.date).filter((d): d is string => Boolean(d)));
+  if (!fs.existsSync(docsDir)) return [];
+  const extra: ReportLedgerRow[] = [];
+  for (const name of fs.readdirSync(docsDir)) {
+    const m = /^goldrush-analysis-(\d{4}-\d{2}-\d{2})\.meta\.json$/.exec(name);
+    if (!m) continue;
+    const date = m[1]!;
+    if (have.has(date)) continue;
+    try {
+      const meta = JSON.parse(fs.readFileSync(path.join(docsDir, name), 'utf-8')) as {
+        date?: string;
+        generatedAt?: string;
+        score?: number;
+        direction?: string;
+        quantScore?: number | null;
+        midTermScore?: number | null;
+      };
+      if (meta.date && meta.date !== date) continue;
+      const score = typeof meta.score === 'number' && Number.isFinite(meta.score) ? meta.score : null;
+      const reportJson = JSON.stringify({
+        timestamp: meta.generatedAt ?? `${date}T00:00:00.000Z`,
+        ledgerSource: 'meta-backfill',
+        overall: {
+          score,
+          quantScore: meta.quantScore ?? null,
+          direction: meta.direction ?? null,
+        },
+        midTermOutlook: meta.midTermScore != null ? { score: meta.midTermScore } : undefined,
+      });
+      extra.push({
+        schemaVersion: LEDGER_SCHEMA_VERSION,
+        id: syntheticReportId(date),
+        date,
+        horizon: 'all',
+        overallScore: score,
+        quantScore: typeof meta.quantScore === 'number' ? meta.quantScore : null,
+        midTermScore: typeof meta.midTermScore === 'number' ? meta.midTermScore : null,
+        direction: typeof meta.direction === 'string' ? meta.direction : null,
+        createdAt: meta.generatedAt ?? null,
+        reportJson,
+      });
+      have.add(date);
+    } catch {
+      /* 单份 meta 损坏不影响其余日期 */
+    }
+  }
+  return extra;
 }
 
 function readFlowRows(db: Database.Database): FlowLedgerRow[] {
@@ -277,7 +343,8 @@ export function exportLedgers(
   docsDir: string = defaultDocsDir(),
 ): LedgerExportResult {
   const paths = ledgerFilePaths(docsDir);
-  const reportRows = readReportRows(db);
+  const reportRows = [...readReportRows(db), ...backfillMissingReportRows(docsDir, readReportRows(db))]
+    .sort((a, b) => a.id - b.id);
   const flowRows = readFlowRows(db);
   atomicWriteFile(paths.reports, serializeReportLedger(reportRows));
   atomicWriteFile(paths.flows, serializeFlowLedger(flowRows));

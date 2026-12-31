@@ -126,12 +126,11 @@ export async function fetchGoldLive(): Promise<YahooLivePrice | null> {
   return alt ? toYahooShape(alt) : null;
 }
 
-/** 获取 DXY 美元指数最新价；失败则 FRED DTWEXBGS */
+/** 获取 ICE 美元指数最新价。失败时不回落宽美元 DTWEXBGS，避免量纲串味。 */
 export async function fetchDxyLive(): Promise<YahooLivePrice | null> {
   const yahoo = await fetchQuote('DX-Y.NYB');
-  if (yahoo) return yahoo;
-  const alt = await fetchFredLatest('DTWEXBGS');
-  return alt ? toYahooShape(alt) : null;
+  if (yahoo && yahoo.price >= 70 && yahoo.price <= 118) return yahoo;
+  return null;
 }
 
 /** 获取 10Y 美债收益率；失败则 FRED DGS10 */

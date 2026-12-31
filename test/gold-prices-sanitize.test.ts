@@ -87,6 +87,25 @@ describe('GoldPricesRepo.upsertBackfill sanitize', () => {
     const row = repo.getByDate('2026-07-02');
     expect(row?.londonClose).toBe(4100);
     expect(row?.dollarIndex).toBe(104);
+
+    db.prepare('UPDATE gold_prices SET dollar_index = 125.37 WHERE date = ?').run('2026-07-02');
+    repo.upsertBackfill({
+      date: '2026-07-02',
+      londonClose: null,
+      londonHigh: null,
+      londonLow: null,
+      shanghaiClose: null,
+      shanghaiHigh: null,
+      shanghaiLow: null,
+      etfNav: null,
+      etfChange: null,
+      dollarIndex: null,
+      us10yYield: null,
+      tipsYield: null,
+    });
+    const cleared = db.prepare('SELECT dollar_index FROM gold_prices WHERE date = ?')
+      .get('2026-07-02') as { dollar_index: number | null };
+    expect(cleared.dollar_index).toBeNull();
     expect(row?.us10yYield).toBe(4.2);
     expect(row?.tipsYield).toBe(1.5);
   });

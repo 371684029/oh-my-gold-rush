@@ -60,6 +60,8 @@ export interface ReportMarkdownExtras {
   probPathSvgs?: { svg5?: string; svg20?: string };
   llmStatus?: 'ok' | 'partial_timeout' | 'quant_fallback';
   timedOutDimensions?: number;
+  /** CFTC 本周无新观测时，主力拥挤度按中性阅读 */
+  cftcMissing?: boolean;
 }
 
 function dirText(d: string | undefined): string {
@@ -174,6 +176,11 @@ export function formatReportMarkdown(
   }
   if (extras?.llmStatus === 'quant_fallback' || (extras?.timedOutDimensions ?? 0) >= 2) {
     lines.push(`- ⚠️ **降级提示**：本期 LLM 出现 ${extras?.timedOutDimensions ?? 2}/4 维超时，已触发零-LLM 量化兜底与仓位硬上限（≤40% 且不加仓）。`);
+  } else if (extras?.llmStatus === 'partial_timeout') {
+    lines.push(`- ⚠️ **降级提示**：本期有 ${extras.timedOutDimensions ?? 1}/4 维 LLM 超时，该维未按完整叙事计入。仓位公式不变。`);
+  }
+  if (extras?.cftcMissing) {
+    lines.push('- ⚠️ **主力持仓**：本周无新的 CFTC COT 观测，拥挤度按中性阅读，不作极端顶底依据。');
   }
   const track0 = extras?.predictionTrack;
   const primaryGuidance = track0

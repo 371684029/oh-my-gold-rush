@@ -5,6 +5,7 @@
 // 解析失败再回落 MD 正则。schemaVersion 变更时旧 sidecar 直接忽略。
 
 import fs from 'node:fs';
+import { atomicWriteFile } from './atomic-write.js';
 import path from 'node:path';
 import type { Direction, GoldAnalysisReport, LongTermOutlook } from '../types/analysis.js';
 import type { MidTermOutlook } from './mid-term-outlook.js';
@@ -251,7 +252,7 @@ export function saveReportMeta(mdPath: string, meta: ReportMeta): string {
   const out = metaPathForMarkdown(mdPath);
   const dir = path.dirname(out);
   if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(out, JSON.stringify(meta, null, 2), 'utf-8');
+  atomicWriteFile(out, JSON.stringify(meta, null, 2));
   return out;
 }
 

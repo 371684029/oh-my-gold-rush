@@ -12,6 +12,7 @@ import {
   readSealedSnapshots,
   type SealType,
 } from '../utils/forecast-ledger.js';
+import { acquireRunLock } from '../utils/run-lock.js';
 
 const require = createRequire(import.meta.url);
 
@@ -46,33 +47,18 @@ export async function forecastCommand(options: ForecastCliOptions): Promise<numb
   const ledgerPath = getForecastLedgerPath(docsDir);
 
   if (options.seal) {
-    const sealType = resolveSealType(options.type);
-    const forecast = forecastEngine.buildDailyGoldForecast(records, options.date || undefined, monthlyRecords);
-    if (!forecast) {
-      console.error('❌ 未能生成走势预测');
+    let releaseLock: () => void;
+    try {
+      releaseLock = acquireRunLock('forecast-seal');
+    } catch (err) {
+      console.error(`❌ ${err instanceof Error ? err.message : err}`);
       return 1;
     }
-    const snap = buildForecastSnapshotRecord(forecast, sealType);
-    if (!snap) {
-      console.error('❌ 快照构建失败');
-      return 1;
+    try {
+      return sealForecast(options, forecastEngine, records, monthlyRecords, ledgerPath);
+    } finally {
+      releaseLock();
     }
-    const res = appendSealedSnapshot(ledgerPath, snap);
-    if (options.json) {
-      console.log(JSON.stringify(res, null, 2));
-      return 0;
-    }
-    const icon = res.appended ? '🔒' : 'ℹ️';
-    console.log(`${icon} ${res.reason}`);
-    const h5 = res.snapshot.horizons?.['5'];
-    if (h5) {
-      console.log(`   基准日 ${res.snapshot.asOfDate} · 现价 $${res.snapshot.spotUsd.toFixed(1)} · 5日主预测 ${h5.calibrated.endP50Pct >= 0 ? '+' : ''}${h5.calibrated.endP50Pct}% (P10–P90: ${h5.calibrated.endP10Pct}% ～ ${h5.calibrated.endP90Pct}%)`);
-    }
-    if (res.snapshot.revisionDiff?.significant) {
-      const d = res.snapshot.revisionDiff;
-      console.log(`   较上次修正：ΔP50 ${d.deltaP50Pct >= 0 ? '+' : ''}${d.deltaP50Pct}% · 归因：${d.reasons.map(r => r.label).join(' / ')}`);
-    }
-    return 0;
   }
 
   // 默认或 --audit：输出双轨对账成绩单 + 修正改善率 + 最近反馈闭环事件
@@ -122,6 +108,42 @@ export async function forecastCommand(options: ForecastCliOptions): Promise<numb
     for (const ev of (fb5.events || []).slice(0, 3)) {
       console.log(`   - [${ev.date}] ${ev.categoryLabel} (${ev.followupLabel})：${ev.beforeParams} → ${ev.afterParams}`);
     }
+  }
+  return 0;
+}
+
+function sealForecast(
+  options: ForecastCliOptions,
+  forecastEngine: { buildDailyGoldForecast: (records: unknown, date: string | undefined, monthly: unknown) => unknown },
+  records: unknown,
+  monthlyRecords: unknown,
+  ledgerPath: string,
+): number {
+  const sealType = resolveSealType(options.type);
+  const forecast = forecastEngine.buildDailyGoldForecast(records, options.date || undefined, monthlyRecords);
+  if (!forecast) {
+    console.error('❌ 未能生成走势预测');
+    return 1;
+  }
+  const snap = buildForecastSnapshotRecord(forecast, sealType);
+  if (!snap) {
+    console.error('❌ 快照构建失败');
+    return 1;
+  }
+  const res = appendSealedSnapshot(ledgerPath, snap);
+  if (options.json) {
+    console.log(JSON.stringify(res, null, 2));
+    return 0;
+  }
+  const icon = res.appended ? '🔒' : 'ℹ️';
+  console.log(`${icon} ${res.reason}`);
+  const h5 = res.snapshot.horizons?.['5'];
+  if (h5) {
+    console.log(`   基准日 ${res.snapshot.asOfDate} · 现价 $${res.snapshot.spotUsd.toFixed(1)} · 5日主预测 ${h5.calibrated.endP50Pct >= 0 ? '+' : ''}${h5.calibrated.endP50Pct}% (P10–P90: ${h5.calibrated.endP10Pct}% ～ ${h5.calibrated.endP90Pct}%)`);
+  }
+  if (res.snapshot.revisionDiff?.significant) {
+    const d = res.snapshot.revisionDiff;
+    console.log(`   较上次修正：ΔP50 ${d.deltaP50Pct >= 0 ? '+' : ''}${d.deltaP50Pct}% · 归因：${d.reasons.map(r => r.label).join(' / ')}`);
   }
   return 0;
 }

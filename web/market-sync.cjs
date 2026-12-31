@@ -38,6 +38,50 @@ function isValidPos(v) {
   return typeof v === 'number' && Number.isFinite(v) && v > 0;
 }
 
+/** dollar_index 只保留 ICE 美元指数。宽美元 DTWEXBGS（近年约 125）直接丢弃。 */
+function isIceDollarIndex(v) {
+  return typeof v === 'number' && Number.isFinite(v) && v >= 70 && v <= 118;
+}
+
+function acquireRunLock(label) {
+  const file = path.resolve(process.cwd(), 'data', 'goldrush.run.lock');
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const tryCreate = () => {
+    try {
+      const fd = fs.openSync(file, 'wx');
+      fs.writeFileSync(fd, JSON.stringify({ pid: process.pid, label, at: new Date().toISOString() }));
+      fs.closeSync(fd);
+      return true;
+    } catch (err) {
+      if (err && err.code === 'EEXIST') return false;
+      throw err;
+    }
+  };
+  if (!tryCreate()) {
+    let holderPid = 0;
+    try {
+      holderPid = Number(JSON.parse(fs.readFileSync(file, 'utf8')).pid) || 0;
+    } catch { holderPid = 0; }
+    let alive = false;
+    if (holderPid > 0) {
+      try { process.kill(holderPid, 0); alive = true; } catch { alive = false; }
+    }
+    if (alive && holderPid !== process.pid) {
+      const err = new Error(`GoldRush 正在运行（pid ${holderPid}），${label} 已跳过`);
+      err.code = 'GOLDRUSH_LOCKED';
+      throw err;
+    }
+    try { fs.unlinkSync(file); } catch { /* ignore */ }
+    if (!tryCreate()) throw new Error(`GoldRush 运行锁获取失败，${label} 已中止`);
+  }
+  return () => {
+    try {
+      const raw = JSON.parse(fs.readFileSync(file, 'utf8'));
+      if (raw.pid === process.pid) fs.unlinkSync(file);
+    } catch { /* ignore */ }
+  };
+}
+
 /** F06: 有符号利率校验（允许 TIPS/利率精确等于 0.00%，区别于正价格校验） */
 function isValidFiniteRate(v, min = -5, max = 15) {
   return typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max;
@@ -72,6 +116,14 @@ function todayShanghaiDate() {
     month: '2-digit',
     day: '2-digit',
   }).format(new Date());
+}
+
+function calendarLagDays(fromDate, toDate) {
+  if (!fromDate || !toDate) return null;
+  const from = Date.parse(`${fromDate}T00:00:00Z`);
+  const to = Date.parse(`${toDate}T00:00:00Z`);
+  if (!Number.isFinite(from) || !Number.isFinite(to)) return null;
+  return Math.round((to - from) / 86400000);
 }
 
 function yearsAgoDate(years = 5) {
@@ -445,7 +497,7 @@ function writeMarketSnapshot(docsDir, rows, meta) {
     ...(isValidPos(r.londonLow) ? { londonLow: round(r.londonLow, 2) } : {}),
     ...(isValidPos(r.shanghaiClose) ? { shanghaiClose: round(r.shanghaiClose, 2) } : {}),
     ...(isValidPos(r.usdCny) ? { usdCny: round(r.usdCny, 4) } : {}),
-    ...(isValidPos(r.dxy) ? { dxy: round(r.dxy, 2) } : {}),
+    ...(isIceDollarIndex(r.dxy) ? { dxy: round(r.dxy, 2) } : {}),
     ...(isValidPos(r.us10y) ? { us10y: round(r.us10y, 3) } : {}),
     ...(isValidFiniteRate(r.tips) ? { tips: round(r.tips, 3) } : {}),
     ...(isValidFiniteRate(r.fedFunds, 0, 25) ? { fedFunds: round(r.fedFunds, 3) } : {}),
@@ -514,7 +566,7 @@ function writeMonthlySnapshot(docsDir, rows) {
     londonClose: round(r.londonClose, 2),
     ...(isValidPos(r.londonHigh) ? { londonHigh: round(r.londonHigh, 2) } : {}),
     ...(isValidPos(r.londonLow) ? { londonLow: round(r.londonLow, 2) } : {}),
-    ...(isValidPos(r.dxy) ? { dxy: round(r.dxy, 2) } : {}),
+    ...(isIceDollarIndex(r.dxy) ? { dxy: round(r.dxy, 2) } : {}),
     ...(isValidPos(r.us10y) ? { us10y: round(r.us10y, 3) } : {}),
     ...(isValidFiniteRate(r.tips) ? { tips: round(r.tips, 3) } : {}),
     ...(isValidFiniteRate(r.fedFunds, 0, 25) ? { fedFunds: round(r.fedFunds, 3) } : {}),
@@ -633,7 +685,7 @@ async function syncMonthlyHistory({ docsDir, mode = 'auto', dailyRows = [], live
       if (r.date >= prev.date) {
         prev.date = r.date;
         prev.londonClose = r.londonClose;
-        if (isValidPos(r.dxy)) prev.dxy = r.dxy;
+        if (isIceDollarIndex(r.dxy)) prev.dxy = r.dxy;
         if (isValidPos(r.us10y)) prev.us10y = r.us10y;
         if (isValidFiniteRate(r.tips)) prev.tips = r.tips;
         if (isValidFiniteRate(r.fedFunds, 0, 25)) prev.fedFunds = r.fedFunds;
@@ -653,7 +705,7 @@ async function syncMonthlyHistory({ docsDir, mode = 'auto', dailyRows = [], live
       londonClose: dBar.londonClose,
       londonHigh: dBar.londonHigh,
       londonLow: dBar.londonLow,
-      ...(isValidPos(dBar.dxy) ? { dxy: dBar.dxy } : {}),
+      ...(isIceDollarIndex(dBar.dxy) ? { dxy: dBar.dxy } : {}),
       ...(isValidPos(dBar.us10y) ? { us10y: dBar.us10y } : {}),
       ...(isValidFiniteRate(dBar.tips) ? { tips: dBar.tips } : {}),
       ...(isValidFiniteRate(dBar.fedFunds, 0, 25) ? { fedFunds: dBar.fedFunds } : {}),
@@ -696,11 +748,12 @@ async function syncMonthlyHistory({ docsDir, mode = 'auto', dailyRows = [], live
     if (y10Rec && isValidPos(y10Rec.val)) {
       r.us10y = round(y10Rec.val, 3);
     }
-    if (isValidPos(dxyVal) && !isValidPos(r.dxy)) {
+    if (isIceDollarIndex(dxyVal) && !isIceDollarIndex(r.dxy)) {
       r.dxy = round(dxyVal, 2);
-    } else if (dxyMonthly.has(ym)) {
+    } else if (dxyMonthly.has(ym) && isIceDollarIndex(dxyMonthly.get(ym))) {
       r.dxy = round(dxyMonthly.get(ym), 2);
     }
+    if (!isIceDollarIndex(r.dxy)) r.dxy = null;
     if (cnyRec && isValidPos(cnyRec.val) && !isValidPos(r.usdCny)) {
       r.usdCny = round(cnyRec.val, 4);
     }
@@ -740,6 +793,7 @@ function openGoldRushDb(dbPath) {
   if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
   const db = new Database(resolved);
   db.pragma('journal_mode = WAL');
+  db.pragma('busy_timeout = 5000');
   db.exec(`
     CREATE TABLE IF NOT EXISTS gold_prices (
       date          TEXT PRIMARY KEY,
@@ -803,7 +857,12 @@ function persistRowsToSqlite(rows, cftcWeekly, dbPath) {
         london_low = COALESCE(excluded.london_low, gold_prices.london_low),
         shanghai_close = COALESCE(excluded.shanghai_close, gold_prices.shanghai_close),
         etf_nav = COALESCE(excluded.etf_nav, gold_prices.etf_nav),
-        dollar_index = COALESCE(excluded.dollar_index, gold_prices.dollar_index),
+        dollar_index = CASE
+          WHEN excluded.dollar_index IS NOT NULL THEN excluded.dollar_index
+          WHEN gold_prices.dollar_index IS NOT NULL
+            AND (gold_prices.dollar_index < 70 OR gold_prices.dollar_index > 118) THEN NULL
+          ELSE gold_prices.dollar_index
+        END,
         us10y_yield = COALESCE(excluded.us10y_yield, gold_prices.us10y_yield),
         tips_yield = COALESCE(excluded.tips_yield, gold_prices.tips_yield),
         gvz = COALESCE(excluded.gvz, gold_prices.gvz),
@@ -839,7 +898,7 @@ function persistRowsToSqlite(rows, cftcWeekly, dbPath) {
           isValidPos(r.londonLow) ? round(r.londonLow, 2) : null,
           isValidPos(r.shanghaiClose) ? round(r.shanghaiClose, 2) : null,
           isValidPos(r.gldClose) ? round(r.gldClose, 2) : null,
-          isValidPos(r.dxy) ? round(r.dxy, 2) : null,
+          isIceDollarIndex(r.dxy) ? round(r.dxy, 2) : null,
           isValidPos(r.us10y) ? round(r.us10y, 3) : null,
           isValidFiniteRate(r.tips) ? round(r.tips, 3) : null,
           isValidPos(r.gvz) ? round(r.gvz, 2) : null,
@@ -937,7 +996,9 @@ async function syncMarketData(opts = {}) {
   }
 
   _inFlightSync = (async () => {
+    let releaseLock = null;
     try {
+      releaseLock = acquireRunLock('sync-market');
       const existingRows = readMarketSnapshot(docsDir);
       const mode = opts.mode && opts.mode !== 'auto'
         ? opts.mode
@@ -1078,8 +1139,9 @@ async function syncMarketData(opts = {}) {
         const f2y = latestOnOrBefore(f2yEntries, d);
         const cftc = latestOnOrBefore(cftcEntries, d);
 
-        if (yDxy && isValidPos(yDxy.close)) r.dxy = yDxy.close;
-        else if (fDxy && isValidPos(fDxy[1]) && !isValidPos(r.dxy)) r.dxy = round(fDxy[1], 2);
+        if (yDxy && isIceDollarIndex(yDxy.close)) r.dxy = yDxy.close;
+        else if (!isIceDollarIndex(r.dxy)) r.dxy = null;
+        // 宽美元 DTWEXBGS 不写入 dxy。Yahoo 缺失时保留已有 ICE 读数，否则留空。
 
         if (f10y && isValidPos(f10y[1])) r.us10y = round(f10y[1], 3);
         else if (yTnx && isValidPos(yTnx.close)) r.us10y = round(yTnx.close, 3);
@@ -1155,8 +1217,10 @@ async function syncMarketData(opts = {}) {
           to: monthlyRows[monthlyRows.length - 1]?.ym || null,
         },
         sources: {
-          yahooGold: goldMap.size > 0 ? 'ok' : 'degraded',
-          yahooMacro: (dxyMap.size > 0 || tnxMap.size > 0) ? 'ok' : 'degraded',
+          yahooGold: goldMap.size > 0
+            ? 'ok'
+            : (lastRow?.date && (calendarLagDays(lastRow.date, today) ?? 99) <= 4 ? 'fallback_ok' : 'degraded'),
+          yahooMacro: dxyMap.size > 0 ? 'ok' : 'degraded',
           fred: fredTips.map.size > 0 ? 'ok' : 'degraded',
           liveGold: liveSpot ? 'ok' : (sinaGc ? 'fallback_sina' : 'degraded'),
           liveSina: sinaAu9999 ? 'ok' : 'degraded',
@@ -1169,7 +1233,9 @@ async function syncMarketData(opts = {}) {
           tips: fredTips.latestDate || lastRow?.macroObsDate || null,
           us10y: fred10y.latestDate || lastRow?.macroObsDate || null,
           cpi: monthlyRes.latestCpiDate || null,
-          dxy: dxyEntries.length ? dxyEntries[dxyEntries.length - 1][0] : (fredDxy.latestDate || null),
+          dxy: dxyEntries.length
+            ? dxyEntries[dxyEntries.length - 1][0]
+            : (lastRow && isIceDollarIndex(lastRow.dxy) ? lastRow.date : null),
           cftc: cftcWeekly.length ? cftcWeekly[cftcWeekly.length - 1].date : (lastRow?.cftcObsDate || null),
         },
       };
@@ -1197,10 +1263,11 @@ async function syncMarketData(opts = {}) {
         ok: false,
         refreshed: false,
         cooldown: false,
-        message: `同步失败：${err?.message || err}`,
+        message: err?.code === 'GOLDRUSH_LOCKED' ? String(err.message) : `同步失败：${err?.message || err}`,
         meta: readSyncMeta(docsDir),
       };
     } finally {
+      if (releaseLock) releaseLock();
       _inFlightSync = null;
     }
   })();

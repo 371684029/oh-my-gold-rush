@@ -13,7 +13,7 @@
     "to": "2026-12"
   },
   "sources": {
-    "yahooGold": "degraded",
+    "yahooGold": "fallback_ok",
     "yahooMacro": "degraded",
     "fred": "ok",
     "liveGold": "ok",
@@ -35,7 +35,7 @@
     "tips": "2026-12-29",
     "us10y": "2026-12-29",
     "cpi": "2026-11-01",
-    "dxy": "2026-12-24",
+    "dxy": "2026-12-01",
     "cftc": null
   },
   "obsDateValidationWarnings": [

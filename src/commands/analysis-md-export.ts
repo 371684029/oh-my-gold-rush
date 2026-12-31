@@ -1,6 +1,7 @@
 // v2.9 E3 — analysis --md / meta sidecar 写出（单一出口）
 
 import fs from 'node:fs';
+import { atomicWriteFile } from '../utils/atomic-write.js';
 import type { Database } from 'better-sqlite3';
 import { formatReportMarkdown } from '../utils/report-md.js';
 import { buildReportMeta, saveReportMeta } from '../utils/report-meta.js';
@@ -77,7 +78,7 @@ export function saveAnalysisMarkdownBundle(input: AnalysisMdExportInput): {
     llmStatus: input.llmStatus ?? undefined,
     timedOutDimensions: input.timedOutDimensions ?? undefined,
   });
-  fs.writeFileSync(filename, mdContent, 'utf-8');
+  atomicWriteFile(filename, mdContent);
   const snippetAudit = input.snippetAudit
     ? { allMatched: input.snippetAudit.allMatched, warnings: input.snippetAudit.warnings }
     : null;

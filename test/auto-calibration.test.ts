@@ -33,6 +33,22 @@ describe('auto-calibration — 在线自适应共形纠偏引擎', () => {
     expect(res.plainSummary).toContain('需满 8 组');
   });
 
+  it('5 日区间过宽时允许收到 0.90 以下', () => {
+    const obs: RealizedForecastObservation[] = Array.from({ length: 24 }, (_, i) => ({
+      date: `2026-04-${String(i + 1).padStart(2, '0')}`,
+      p10: -4,
+      p25: -2,
+      p50: 0,
+      p75: 2,
+      p90: 4,
+      actualPct: (i % 5) * 0.1 - 0.2,
+    }));
+    const res = estimateForecastAutoCalibration(obs, 5);
+    expect(res.rawCoverage80Pct).toBeGreaterThan(88);
+    expect(res.bandScale).toBeLessThan(0.95);
+    expect(res.bandScale).toBeGreaterThanOrEqual(0.82);
+  });
+
   it('历史区间明显过窄时自动放大带宽（bandScale > 1.06）', () => {
     const obs: RealizedForecastObservation[] = Array.from({ length: 16 }, (_, i) => ({
       date: `2026-02-${String(i + 1).padStart(2, '0')}`,

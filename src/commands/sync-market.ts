@@ -101,7 +101,13 @@ export async function syncMarketCommand(opts: SyncMarketOptions = {}): Promise<n
     console.log(chalk.cyan(`⏳ 正在同步近 5 年黄金与宏观实盘数据（mode=${mode}）...`));
   }
 
-  const res = await syncMarketData({ docsDir, mode, force: true });
+  let res: SyncMarketResult;
+  try {
+    res = await syncMarketData({ docsDir, mode, force: true });
+  } catch (err) {
+    console.error(chalk.red(`❌ ${err instanceof Error ? err.message : err}`));
+    return 1;
+  }
 
   if (opts.json) {
     console.log(JSON.stringify(res, null, 2));

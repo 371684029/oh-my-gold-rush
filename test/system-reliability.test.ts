@@ -135,6 +135,26 @@ export function healthyBaseInput(): SystemReliabilityInput {
 }
 
 describe('System Reliability Scoring & Diagnostic Recommendations', () => {
+  it('Yahoo 金价失败但序列已兜底时，fallback_ok 计为正常', () => {
+    const input = healthyBaseInput();
+    input.syncMeta!.sources!.yahooGold = 'fallback_ok';
+    const rep = evaluateSystemReliability(input);
+    const row = rep.telemetry.sources.find(s => s.key === 'yahooGold');
+    expect(row?.status).toBe('ok');
+    expect(row?.statusLabel).toBe('兜底可用');
+  });
+
+  it('fallback_ok 但黄金序列滞后超过阈值时记为降级', () => {
+    const input = healthyBaseInput();
+    input.latestMarketDate = '2026-12-31';
+    input.syncMeta!.sources!.yahooGold = 'fallback_ok';
+    input.syncMeta!.obsDates!.gold = '2026-12-01';
+    const rep = evaluateSystemReliability(input);
+    const row = rep.telemetry.sources.find(s => s.key === 'yahooGold');
+    expect(row?.status).toBe('degraded');
+    expect(row?.statusLabel).toBe('滞后 30 天');
+  });
+
   it('scores a fully healthy system >= 90 with zero P0 issues', () => {
     const rep = evaluateSystemReliability(healthyBaseInput());
     expect(rep.score).toBeGreaterThanOrEqual(90);

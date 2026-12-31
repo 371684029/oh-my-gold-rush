@@ -50,9 +50,16 @@ export class ReportsRepo {
     const rows = this.db.prepare(`
       SELECT * FROM analysis_reports
       WHERE date >= date('now', '-' || ? || ' days')
-      ORDER BY date DESC
+      ORDER BY date DESC, id DESC
     `).all(days) as Record<string, unknown>[];
-    return rows.map(mapRow);
+    const seen = new Set<string>();
+    const deduped: AnalysisReportRow[] = [];
+    for (const row of rows.map(mapRow)) {
+      if (seen.has(row.date)) continue;
+      seen.add(row.date);
+      deduped.push(row);
+    }
+    return deduped;
   }
 
   /**
@@ -69,19 +76,19 @@ export class ReportsRepo {
         AND date >= date('now', '-' || ? || ' days')
         ORDER BY date ASC
       `).all(minScore, maxScore, days) as Record<string, unknown>[];
-      return rows.map(mapRow);
+      return dedupeReportsByDate(rows.map(mapRow));
     }
     const rows = this.db.prepare(`
       SELECT * FROM analysis_reports
       WHERE overall_score >= ? AND overall_score ${upperOp} ?
       ORDER BY date ASC
     `).all(minScore, maxScore) as Record<string, unknown>[];
-    return rows.map(mapRow);
+    return dedupeReportsByDate(rows.map(mapRow));
   }
 
   /** 获取指定日期的报告 */
   getByDate(date: string): AnalysisReportRow | undefined {
-    const row = this.db.prepare(`SELECT * FROM analysis_reports WHERE date = ?`).get(date) as Record<string, unknown> | undefined;
+    const row = this.db.prepare(`SELECT * FROM analysis_reports WHERE date = ? ORDER BY id DESC LIMIT 1`).get(date) as Record<string, unknown> | undefined;
     return row ? mapRow(row) : undefined;
   }
 
@@ -90,6 +97,16 @@ export class ReportsRepo {
     const row = this.db.prepare(`SELECT COUNT(*) as cnt FROM analysis_reports`).get() as { cnt: number };
     return row.cnt;
   }
+}
+
+/** 同一日期只保留 id 最大的一行，避免账本补行和正式报告被校准重复计数。 */
+function dedupeReportsByDate(rows: AnalysisReportRow[]): AnalysisReportRow[] {
+  const byDate = new Map<string, AnalysisReportRow>();
+  for (const row of rows) {
+    const prev = byDate.get(row.date);
+    if (!prev || row.id > prev.id) byDate.set(row.date, row);
+  }
+  return [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id);
 }
 
 function mapRow(row: Record<string, unknown>): AnalysisReportRow {

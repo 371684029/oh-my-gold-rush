@@ -57,6 +57,18 @@ describe('buildDriverMoves', () => {
     expect(dxy?.goldBias).toBe('supportive');
     expect(flow?.goldBias).toBe('supportive');
   });
+
+  it('美元跨量纲时不计利多利空', () => {
+    const moves = buildDriverMoves(
+      { date: '2026-12-30', londonClose: 3541.6, dollarIndex: 125.37 } as never,
+      { date: '2026-12-31', londonClose: 3575.7, dollarIndex: 106.96 } as never,
+      null,
+      null,
+    );
+    const dxy = moves.find(m => m.key === 'dxy');
+    expect(dxy?.goldBias).toBe('neutral');
+    expect(dxy?.delta).toBeNull();
+  });
 });
 
 describe('buildDayDelta', () => {
