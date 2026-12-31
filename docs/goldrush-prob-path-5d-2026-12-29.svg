@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="300" viewBox="0 0 760 300" role="img" aria-label="概率路径 5 交易日 · 相对现价涨跌% · n=100 · N_eff=75.38">
+  <rect width="100%" height="100%" fill="#ffffff" stroke="#e2e8f0" stroke-width="1" rx="12"/>
+  <line x1="52" y1="266.0" x2="624" y2="266.0" stroke="#e2e8f0" stroke-width="1"/>
+      <text x="44" y="269.5" text-anchor="end" fill="#64748b" font-size="10">-3.7%</text><line x1="52" y1="208.5" x2="624" y2="208.5" stroke="#e2e8f0" stroke-width="1"/>
+      <text x="44" y="212.0" text-anchor="end" fill="#64748b" font-size="10">-1.1%</text><line x1="52" y1="151.0" x2="624" y2="151.0" stroke="#e2e8f0" stroke-width="1"/>
+      <text x="44" y="154.5" text-anchor="end" fill="#64748b" font-size="10">+1.5%</text><line x1="52" y1="93.5" x2="624" y2="93.5" stroke="#e2e8f0" stroke-width="1"/>
+      <text x="44" y="97.0" text-anchor="end" fill="#64748b" font-size="10">+4.1%</text><line x1="52" y1="36.0" x2="624" y2="36.0" stroke="#e2e8f0" stroke-width="1"/>
+      <text x="44" y="39.5" text-anchor="end" fill="#64748b" font-size="10">+6.7%</text>
+  <line x1="52" y1="183.8" x2="624" y2="183.8" stroke="#94a3b8" stroke-width="1"/>
+  <line x1="52" y1="93.5" x2="624" y2="93.5" stroke="#dc2626" stroke-width="1" stroke-dasharray="5 4" opacity="0.65"/>
+        <text x="630" y="97.0" fill="#dc2626" font-size="10" font-weight="500">布林上轨 +4.1%</text><line x1="52" y1="150.8" x2="624" y2="150.8" stroke="#dc2626" stroke-width="1" stroke-dasharray="5 4" opacity="0.65"/>
+        <text x="630" y="154.3" fill="#dc2626" font-size="10" font-weight="500">MA20(布林中轨) +1.5%</text><line x1="52" y1="208.1" x2="624" y2="208.1" stroke="#059669" stroke-width="1" stroke-dasharray="5 4" opacity="0.65"/>
+        <text x="630" y="211.6" fill="#059669" font-size="10" font-weight="500">布林下轨 -1.1%</text><line x1="52" y1="91.3" x2="624" y2="91.3" stroke="#dc2626" stroke-width="1" stroke-dasharray="5 4" opacity="0.65"/>
+        <text x="630" y="94.8" fill="#dc2626" font-size="10" font-weight="500">MA60 +4.2%</text>
+  <polyline fill="none" stroke="#1e293b" stroke-width="2" stroke-linejoin="round" points="52.0,243.7 65.0,220.8 78.0,220.4 91.0,160.9 104.0,215.5 117.0,231.4 130.0,199.2 143.0,168.2 156.0,155.4 169.0,141.3 182.0,152.1 195.0,128.1 208.0,150.6 221.0,177.2 234.0,87.6 247.0,63.8 260.0,63.8 273.0,65.3 286.0,58.3 299.0,94.8 312.0,88.2 325.0,131.4 338.0,102.8 351.0,102.8 364.0,135.4 377.0,124.8 390.0,163.3 403.0,136.5 416.0,163.6 429.0,147.7 442.0,147.7 455.0,172.8 468.0,179.4 481.0,197.3 494.0,158.0 507.0,160.5 520.0,160.5 533.0,160.5 546.0,187.8 559.0,183.8" />
+  <polygon points="559.0,183.8 572.0,153.4 585.0,151.2 598.0,145.7 611.0,141.7 624.0,143.5 624.0,242.9 611.0,226.8 598.0,228.8 585.0,210.7 572.0,208.9" fill="rgba(217,119,6,0.12)" stroke="none"/><polygon points="559.0,183.8 572.0,170.2 585.0,169.1 598.0,168.8 611.0,163.8 624.0,160.7 624.0,210.7 611.0,209.8 598.0,199.2 585.0,197.3 572.0,197.3" fill="rgba(217,119,6,0.22)" stroke="none"/><polyline fill="none" stroke="#b45309" stroke-width="2.2" stroke-linejoin="round" points="559.0,183.8 572.0,183.6 585.0,184.3 598.0,186.5 611.0,188.9 624.0,190.9" /><polyline fill="none" stroke="#d97706" stroke-width="1" stroke-dasharray="3 3" opacity="0.75" points="559.0,183.8 572.0,208.9 585.0,210.7 598.0,228.8 611.0,226.8 624.0,242.9" /><polyline fill="none" stroke="#d97706" stroke-width="1" stroke-dasharray="3 3" opacity="0.75" points="559.0,183.8 572.0,153.4 585.0,151.2 598.0,145.7 611.0,141.7 624.0,143.5" /><text x="620.0" y="183.9" text-anchor="end" fill="#b45309" font-size="11" font-weight="600">P50 -0.3%</text>
+  <line x1="559.0" y1="36" x2="559.0" y2="266" stroke="#94a3b8" stroke-dasharray="4 4" stroke-width="1"/>
+    <circle cx="559.0" cy="183.8" r="3.5" fill="#b45309" stroke="#ffffff" stroke-width="1.5"/>
+    <text x="559.0" y="28" text-anchor="middle" fill="#475569" font-size="10" font-weight="600">决策日 0%</text>
+  <text x="52" y="20" fill="#0f172a" font-size="12" font-weight="600">概率路径 5 交易日 · 相对现价涨跌% · n=100 · N_eff=75.38</text>
+  <text x="52" y="290" fill="#64748b" font-size="10">浅带 P10–P90 · 深带 P25–P75 · 实线 P50</text>
+</svg>

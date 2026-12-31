@@ -1,0 +1,837 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-25",
+  "generatedAt": "2026-12-25T02:11:46.250Z",
+  "score": 40,
+  "direction": "bearish",
+  "scoreLow": null,
+  "scoreHigh": null,
+  "quantScore": 49,
+  "quantCoverage": 0.83,
+  "midTermScore": 37,
+  "position": {
+    "targetPct": 41,
+    "label": "偏轻",
+    "tilt": "hold",
+    "headline": "LLM 偏空40 / 量化 中性49：阶段判断不完全一致",
+    "action": "建议相对计划仓约 41%（偏轻）；定投层为主（85%），波段仓轻仓或空仓"
+  },
+  "advice": {
+    "label": "偏轻·分歧",
+    "headline": "LLM 偏空40 / 量化 中性49：阶段判断不完全一致",
+    "action": "建议相对计划仓约 41%（偏轻）；定投层为主（85%），波段仓轻仓或空仓",
+    "source": "dual_conflict"
+  },
+  "gate": {
+    "tier": "yellow",
+    "actionable": true,
+    "overallConfidence": 85,
+    "staleFields": [
+      "美元指数 ~7d"
+    ]
+  },
+  "dual": {
+    "alignment": "mild_gap",
+    "delta": -9,
+    "actionPolicy": "hold_on_conflict",
+    "llmScore": 40,
+    "quantScore": 49
+  },
+  "reliability": {
+    "score": 57,
+    "level": "medium"
+  },
+  "short": {
+    "label": "短期",
+    "direction": "bearish",
+    "score": 40,
+    "confidence": null,
+    "stance": "建议仓位 41%"
+  },
+  "mid": {
+    "label": "3 个月",
+    "direction": "bearish",
+    "score": 39,
+    "confidence": "moderate",
+    "stance": "宜减仓"
+  },
+  "long": {
+    "label": "3年",
+    "direction": "bearish",
+    "score": 41,
+    "confidence": "low",
+    "stance": "中性"
+  },
+  "midTerm": {
+    "score": 37,
+    "direction": "bearish",
+    "coverage": 1,
+    "factors": {
+      "trend_structure": {
+        "name": "趋势结构(MA50/MA200)",
+        "rawValue": -2.58,
+        "normalizedScore": 18,
+        "weight": 0.22,
+        "effectiveWeight": 0.22,
+        "contribution": 3.96,
+        "note": "金价相对 MA50 -2.6%；MA50 相对 MA200 -9.0%（空头排列）"
+      },
+      "valuation": {
+        "name": "估值分位(近一年)",
+        "rawValue": 5.75,
+        "normalizedScore": 68,
+        "weight": 0.12,
+        "effectiveWeight": 0.12,
+        "contribution": 8.16,
+        "note": "金价处于近一年 6% 分位（低位）"
+      },
+      "real_rate_trend": {
+        "name": "实际利率趋势(TIPS)",
+        "rawValue": 20,
+        "normalizedScore": 42,
+        "weight": 0.25,
+        "effectiveWeight": 0.25,
+        "contribution": 10.5,
+        "note": "近 60 日实际利率 +20bp，上行（利空黄金）；当前 2.86%"
+      },
+      "dollar_trend": {
+        "name": "美元趋势(DXY/MA60)",
+        "rawValue": 13.35,
+        "normalizedScore": 5,
+        "weight": 0.18,
+        "effectiveWeight": 0.18,
+        "contribution": 0.9,
+        "note": "美元指数相对 60 日均线 +13.35%，美元偏强（压制金价）"
+      },
+      "positioning": {
+        "name": "持仓拥挤度(CFTC)",
+        "rawValue": 30,
+        "normalizedScore": 55,
+        "weight": 0.13,
+        "effectiveWeight": 0.13,
+        "contribution": 7.15,
+        "note": "CFTC 净多头处 30% 分位，未到拥挤或出清极端"
+      },
+      "official_flow": {
+        "name": "官方/ETF 买盘",
+        "rawValue": 62,
+        "normalizedScore": 62,
+        "weight": 0.1,
+        "effectiveWeight": 0.1,
+        "contribution": 6.2,
+        "note": "官方/ETF 独立买盘 62/100（仅央行+ETF，已剔除 CFTC 避免重复计分）"
+      }
+    },
+    "horizons": [
+      {
+        "months": 1,
+        "label": "1 个月",
+        "direction": "bearish",
+        "biasScore": 37,
+        "confidence": "moderate",
+        "stance": "reduce",
+        "action": "未来 1 个月结构偏弱，反弹减波段仓，定投层保留"
+      },
+      {
+        "months": 3,
+        "label": "3 个月",
+        "direction": "bearish",
+        "biasScore": 39,
+        "confidence": "moderate",
+        "stance": "reduce",
+        "action": "未来 3 个月结构偏弱，把仓位降回计划下沿，保留定投骨架不清仓"
+      }
+    ],
+    "drivers": [
+      "美元趋势(DXY/MA60)：美元指数相对 60 日均线 +13.35%，美元偏强（压制金价）",
+      "趋势结构(MA50/MA200)：金价相对 MA50 -2.6%；MA50 相对 MA200 -9.0%（空头排列）",
+      "估值分位(近一年)：金价处于近一年 6% 分位（低位）"
+    ],
+    "watchTriggers": [
+      "实际利率明确回落（TIPS 较当前下行 25bp 以上）→ 中期偏空逻辑失效",
+      "金价站稳 MA50 且 MA50 转向上 → 趋势结构转多",
+      "中期判断以「结构」为准；单日大涨大跌不构成推翻理由"
+    ],
+    "summary": "中期（1～3 个月）结构偏弱，综合 37/100：反弹宜减波段仓，定投骨架保留，不建议清仓式择时。"
+  },
+  "longTerm": {
+    "summary": "长期档置信整体偏低：以配置纪律与历史分位参考为主，不宜把名义累计区间当点位预测；近端波动不自动等于多年趋势。",
+    "horizons": [
+      {
+        "years": 1,
+        "label": "1年",
+        "direction": "bearish",
+        "biasScore": 39,
+        "confidence": "low",
+        "trendLabel": "温和偏空",
+        "returnBand": "置信偏低，不展示点位式预测；无条件历史参考：历史同期限（354 窗口）P10 -22.8% / 中位 +26% / P90 +70.2%",
+        "allocationStance": "underweight",
+        "drivers": [
+          "宏观阶段：实际利率压制",
+          "美元/利率逻辑：DXY 125.8799为历史极端高位,美元计价效应对金价构成水平性压制,但当日0%变动…",
+          "利率：10Y名义利率5.02%、TIPS实际利率2…",
+          "官方买盘：央行购金维持高位但边际减速：2025年约850吨(2024年1089吨),连续第…"
+        ],
+        "risks": [
+          "实际利率若长期偏高，压制黄金实际回报",
+          "实际利率与实际收益率处于限制性高位,持金机会成本是数十年级别的高位,金价3646与实际利率2…",
+          "名义回报≠实际购买力；区间非承诺"
+        ],
+        "dcaAdvice": "放慢加码；基础定投可保留，波段仓宜轻"
+      },
+      {
+        "years": 3,
+        "label": "3年",
+        "direction": "bearish",
+        "biasScore": 41,
+        "confidence": "low",
+        "trendLabel": "温和偏空",
+        "returnBand": "置信偏低，不展示名义累计点位区间；以配置档位与定投纪律为准",
+        "allocationStance": "neutral",
+        "drivers": [
+          "宏观阶段：实际利率压制",
+          "美元/利率逻辑：DXY 125.8799为历史极端高位,美元计价效应对金价构成水平性压制,但当日0%变动…",
+          "利率：10Y名义利率5.02%、TIPS实际利率2…",
+          "央行储备：央行购金维持高位但边际减速：2025年约850吨(2024年1089吨),连续第五年储备…"
+        ],
+        "risks": [
+          "实际利率若长期偏高，压制黄金实际回报",
+          "政策与地缘路径高度不确定，历史分位不能外推未来",
+          "名义回报≠实际购买力；区间非承诺"
+        ],
+        "dcaAdvice": "维持基础定投，按日历执行，少做择时"
+      },
+      {
+        "years": 5,
+        "label": "5年",
+        "direction": "bearish",
+        "biasScore": 42,
+        "confidence": "low",
+        "trendLabel": "温和偏空",
+        "returnBand": "置信偏低，不展示名义累计点位区间；以配置档位与定投纪律为准",
+        "allocationStance": "neutral",
+        "drivers": [
+          "宏观阶段：实际利率压制",
+          "美元/利率逻辑：DXY 125.8799为历史极端高位,美元计价效应对金价构成水平性压制,但当日0%变动…",
+          "利率：10Y名义利率5.02%、TIPS实际利率2…",
+          "央行储备：央行购金维持高位但边际减速：2025年约850吨(2024年1089吨),连续第五年储备…"
+        ],
+        "risks": [
+          "实际利率若长期偏高，压制黄金实际回报",
+          "政策与地缘路径高度不确定，历史分位不能外推未来",
+          "名义回报≠实际购买力；区间非承诺"
+        ],
+        "dcaAdvice": "标准定投为主；估值显著偏低时小幅加码"
+      }
+    ],
+    "disclaimer": "长期档为本地慢变量规则 + 可选历史分位，非精确预测；置信 low 时不展示点位式累计区间。黄金波动大，请控制仓位。"
+  },
+  "probPath": {
+    "schemaVersion": 2,
+    "asOf": "2026-12-25",
+    "spot": 3636.99,
+    "vol20dPct": 1.05,
+    "degraded": "full",
+    "inSampleNote": "基于历史同类交易日 FHS 波动率标准化与经验贝叶斯收缩的统计分布，非确定性点位承诺；仓位以短期操作建议为准。",
+    "gateHint": "数据黄档：路径分位供辅助阅读，操作仍受门禁约束。",
+    "condition": {
+      "bucket": "30-50",
+      "score": 40,
+      "bucketCount": 96,
+      "similarAdded": 0,
+      "method": "fhs_bucket_similar_shrink"
+    },
+    "sampleSize": 96,
+    "effectiveSampleSize": 72.56,
+    "shrinkageWeight": 0.83,
+    "structure": [
+      {
+        "label": "布林上轨",
+        "pctFromSpot": 5,
+        "kind": "resistance"
+      },
+      {
+        "label": "MA20(布林中轨)",
+        "pctFromSpot": 1.4,
+        "kind": "resistance"
+      },
+      {
+        "label": "布林下轨",
+        "pctFromSpot": -2.2,
+        "kind": "support"
+      },
+      {
+        "label": "MA60",
+        "pctFromSpot": 3.8,
+        "kind": "resistance"
+      }
+    ],
+    "history": [
+      {
+        "date": "2026-10-27",
+        "cumPct": 11.57
+      },
+      {
+        "date": "2026-10-28",
+        "cumPct": 10.94
+      },
+      {
+        "date": "2026-10-29",
+        "cumPct": 10.38
+      },
+      {
+        "date": "2026-10-30",
+        "cumPct": 6.76
+      },
+      {
+        "date": "2026-10-31",
+        "cumPct": 6.82
+      },
+      {
+        "date": "2026-11-01",
+        "cumPct": 8.96
+      },
+      {
+        "date": "2026-11-02",
+        "cumPct": 8.69
+      },
+      {
+        "date": "2026-11-03",
+        "cumPct": 7.89
+      },
+      {
+        "date": "2026-11-04",
+        "cumPct": 11.52
+      },
+      {
+        "date": "2026-11-05",
+        "cumPct": 12.63
+      },
+      {
+        "date": "2026-11-06",
+        "cumPct": 11.58
+      },
+      {
+        "date": "2026-11-07",
+        "cumPct": 11.96
+      },
+      {
+        "date": "2026-11-08",
+        "cumPct": 11.96
+      },
+      {
+        "date": "2026-11-09",
+        "cumPct": 12.66
+      },
+      {
+        "date": "2026-11-10",
+        "cumPct": 10.35
+      },
+      {
+        "date": "2026-11-11",
+        "cumPct": 9.54
+      },
+      {
+        "date": "2026-11-12",
+        "cumPct": 6.38
+      },
+      {
+        "date": "2026-11-13",
+        "cumPct": 6.41
+      },
+      {
+        "date": "2026-11-14",
+        "cumPct": 6.85
+      },
+      {
+        "date": "2026-11-15",
+        "cumPct": 8.96
+      },
+      {
+        "date": "2026-11-16",
+        "cumPct": 5.5
+      },
+      {
+        "date": "2026-11-17",
+        "cumPct": 5.81
+      },
+      {
+        "date": "2026-11-18",
+        "cumPct": 2.46
+      },
+      {
+        "date": "2026-11-19",
+        "cumPct": 0.91
+      },
+      {
+        "date": "2026-11-20",
+        "cumPct": -3.74
+      },
+      {
+        "date": "2026-11-21",
+        "cumPct": -2.71
+      },
+      {
+        "date": "2026-11-22",
+        "cumPct": -2.69
+      },
+      {
+        "date": "2026-11-23",
+        "cumPct": -0.02
+      },
+      {
+        "date": "2026-11-24",
+        "cumPct": -2.47
+      },
+      {
+        "date": "2026-11-25",
+        "cumPct": -3.19
+      },
+      {
+        "date": "2026-11-26",
+        "cumPct": -1.74
+      },
+      {
+        "date": "2026-11-27",
+        "cumPct": -0.34
+      },
+      {
+        "date": "2026-11-28",
+        "cumPct": 0.23
+      },
+      {
+        "date": "2026-11-29",
+        "cumPct": 0.87
+      },
+      {
+        "date": "2026-11-30",
+        "cumPct": 0.37
+      },
+      {
+        "date": "2026-12-01",
+        "cumPct": 1.46
+      },
+      {
+        "date": "2026-12-02",
+        "cumPct": 0.44
+      },
+      {
+        "date": "2026-12-03",
+        "cumPct": -0.75
+      },
+      {
+        "date": "2026-12-04",
+        "cumPct": 3.28
+      },
+      {
+        "date": "2026-12-05",
+        "cumPct": 4.35
+      },
+      {
+        "date": "2026-12-06",
+        "cumPct": 4.35
+      },
+      {
+        "date": "2026-12-07",
+        "cumPct": 4.27
+      },
+      {
+        "date": "2026-12-08",
+        "cumPct": 4.59
+      },
+      {
+        "date": "2026-12-09",
+        "cumPct": 2.95
+      },
+      {
+        "date": "2026-12-10",
+        "cumPct": 3.25
+      },
+      {
+        "date": "2026-12-11",
+        "cumPct": 1.31
+      },
+      {
+        "date": "2026-12-12",
+        "cumPct": 2.6
+      },
+      {
+        "date": "2026-12-13",
+        "cumPct": 2.6
+      },
+      {
+        "date": "2026-12-14",
+        "cumPct": 1.13
+      },
+      {
+        "date": "2026-12-15",
+        "cumPct": 1.6
+      },
+      {
+        "date": "2026-12-16",
+        "cumPct": -0.12
+      },
+      {
+        "date": "2026-12-17",
+        "cumPct": 1.08
+      },
+      {
+        "date": "2026-12-18",
+        "cumPct": -0.13
+      },
+      {
+        "date": "2026-12-19",
+        "cumPct": 0.57
+      },
+      {
+        "date": "2026-12-20",
+        "cumPct": 0.57
+      },
+      {
+        "date": "2026-12-21",
+        "cumPct": -0.56
+      },
+      {
+        "date": "2026-12-22",
+        "cumPct": -0.85
+      },
+      {
+        "date": "2026-12-23",
+        "cumPct": -1.65
+      },
+      {
+        "date": "2026-12-24",
+        "cumPct": 0.11
+      },
+      {
+        "date": "2026-12-25",
+        "cumPct": 0
+      }
+    ],
+    "horizons": {
+      "5": {
+        "h": 5,
+        "futureFan": true,
+        "sampleSize": 96,
+        "effectiveSampleSize": 72.56,
+        "shrinkageWeight": 0.83,
+        "pathRisk": {
+          "maxDdP50": -1.53,
+          "maxDdP90": -3.61,
+          "maxUnderwaterP50": -0.86,
+          "maxUnderwaterP90": -3.13,
+          "upEndProb": 43.38
+        },
+        "points": [
+          {
+            "h": 1,
+            "p10": -1.2,
+            "p25": -0.64,
+            "p50": 0.05,
+            "p75": 0.64,
+            "p90": 1.43
+          },
+          {
+            "h": 2,
+            "p10": -1.26,
+            "p25": -0.61,
+            "p50": -0.02,
+            "p75": 0.7,
+            "p90": 1.54
+          },
+          {
+            "h": 3,
+            "p10": -2.09,
+            "p25": -0.71,
+            "p50": -0.15,
+            "p75": 0.7,
+            "p90": 1.86
+          },
+          {
+            "h": 4,
+            "p10": -2.02,
+            "p25": -1.19,
+            "p50": -0.24,
+            "p75": 0.94,
+            "p90": 2.04
+          },
+          {
+            "h": 5,
+            "p10": -2.76,
+            "p25": -1.27,
+            "p50": -0.3,
+            "p75": 1.12,
+            "p90": 1.91
+          }
+        ]
+      },
+      "20": {
+        "h": 20,
+        "futureFan": true,
+        "sampleSize": 84,
+        "effectiveSampleSize": 77.03,
+        "shrinkageWeight": 0.84,
+        "pathRisk": {
+          "maxDdP50": -3.64,
+          "maxDdP90": -8.21,
+          "maxUnderwaterP50": -2.62,
+          "maxUnderwaterP90": -7.54,
+          "upEndProb": 26.88
+        },
+        "points": [
+          {
+            "h": 1,
+            "p10": -1.15,
+            "p25": -0.58,
+            "p50": 0,
+            "p75": 0.57,
+            "p90": 1.42
+          },
+          {
+            "h": 2,
+            "p10": -1.26,
+            "p25": -0.59,
+            "p50": 0.02,
+            "p75": 0.7,
+            "p90": 1.57
+          },
+          {
+            "h": 3,
+            "p10": -2.07,
+            "p25": -0.69,
+            "p50": -0.05,
+            "p75": 0.78,
+            "p90": 1.94
+          },
+          {
+            "h": 4,
+            "p10": -2.04,
+            "p25": -1.04,
+            "p50": -0.06,
+            "p75": 1.05,
+            "p90": 2.17
+          },
+          {
+            "h": 5,
+            "p10": -2.76,
+            "p25": -1.16,
+            "p50": -0.16,
+            "p75": 1.34,
+            "p90": 2.51
+          },
+          {
+            "h": 6,
+            "p10": -2.66,
+            "p25": -1.43,
+            "p50": -0.09,
+            "p75": 1.46,
+            "p90": 2.48
+          },
+          {
+            "h": 7,
+            "p10": -3.7,
+            "p25": -1.54,
+            "p50": 0.21,
+            "p75": 1.68,
+            "p90": 4.07
+          },
+          {
+            "h": 8,
+            "p10": -3.87,
+            "p25": -1.67,
+            "p50": -0.11,
+            "p75": 1.51,
+            "p90": 4.48
+          },
+          {
+            "h": 9,
+            "p10": -3.4,
+            "p25": -1.82,
+            "p50": -0.22,
+            "p75": 1.57,
+            "p90": 4.49
+          },
+          {
+            "h": 10,
+            "p10": -3.73,
+            "p25": -1.75,
+            "p50": -0.33,
+            "p75": 1.51,
+            "p90": 4.53
+          },
+          {
+            "h": 11,
+            "p10": -4.29,
+            "p25": -2.14,
+            "p50": -0.3,
+            "p75": 1.11,
+            "p90": 4.52
+          },
+          {
+            "h": 12,
+            "p10": -4.32,
+            "p25": -1.96,
+            "p50": -0.37,
+            "p75": 1.22,
+            "p90": 4.27
+          },
+          {
+            "h": 13,
+            "p10": -4.52,
+            "p25": -2.22,
+            "p50": -0.53,
+            "p75": 1.27,
+            "p90": 4.12
+          },
+          {
+            "h": 14,
+            "p10": -5,
+            "p25": -2.62,
+            "p50": -0.72,
+            "p75": 1.41,
+            "p90": 4.5
+          },
+          {
+            "h": 15,
+            "p10": -4.79,
+            "p25": -2.85,
+            "p50": -0.79,
+            "p75": 1.48,
+            "p90": 4.96
+          },
+          {
+            "h": 16,
+            "p10": -5.13,
+            "p25": -3.18,
+            "p50": -0.87,
+            "p75": 0.82,
+            "p90": 5.65
+          },
+          {
+            "h": 17,
+            "p10": -5.19,
+            "p25": -3.14,
+            "p50": -1.18,
+            "p75": 0.61,
+            "p90": 5.27
+          },
+          {
+            "h": 18,
+            "p10": -5.22,
+            "p25": -3.24,
+            "p50": -1.07,
+            "p75": 0.28,
+            "p90": 5.39
+          },
+          {
+            "h": 19,
+            "p10": -5.39,
+            "p25": -3.44,
+            "p50": -1.43,
+            "p75": 0.28,
+            "p90": 5.74
+          },
+          {
+            "h": 20,
+            "p10": -5.41,
+            "p25": -3.45,
+            "p50": -1.58,
+            "p75": 0.41,
+            "p90": 6.14
+          }
+        ]
+      }
+    },
+    "baseline": {
+      "horizon": 5,
+      "p50": -0.35,
+      "sampleSize": 298,
+      "label": "无条件 FHS 历史中位（对照）"
+    },
+    "svgRel": {
+      "path5d": "goldrush-prob-path-5d-2026-12-25.svg",
+      "path20d": "goldrush-prob-path-20d-2026-12-25.svg"
+    }
+  },
+  "dimensions": {
+    "fundamental": {
+      "code": "B1",
+      "category": "base",
+      "title": "基本面",
+      "score": 52,
+      "direction": "neutral",
+      "coverage": 1,
+      "summary": "以实际利率2.86%、DXY 125.88、名义利率5.02%为定价锚,宏观基本面整体偏空但价格韧性显示结构性溢价,故给中性52分。"
+    },
+    "news": {
+      "code": "B2",
+      "category": "base",
+      "title": "消息面",
+      "score": 65,
+      "direction": "bullish",
+      "coverage": 0.36,
+      "summary": "✅ 跨市场实证确认(3条) · 采信实证真消息 3 条"
+    },
+    "technical": {
+      "code": "B3",
+      "category": "base",
+      "title": "技术面",
+      "score": 38,
+      "direction": "bearish",
+      "coverage": 1,
+      "summary": "日线弱势回落并受MA20/MA60压制,宏观实际利率与美元高企构成逆风,短线因站上MA5出现弱反弹,但仍以防守为主。"
+    },
+    "capitalFlow": {
+      "code": "S1",
+      "category": "specialized",
+      "title": "资金面",
+      "score": 52,
+      "direction": "neutral",
+      "coverage": 0.5,
+      "summary": "资金面 52/100（覆盖 50%）：SPDR GLD 边际资金流 5日 +18.2t / 20日 +10.4t；上海金 SGE 现货溢价 ¥-67.02/克"
+    },
+    "policy": {
+      "code": "S2",
+      "category": "specialized",
+      "title": "政策面",
+      "score": 65,
+      "direction": "bullish",
+      "coverage": 0.35,
+      "summary": "政策面 65/100（政策中性观察期，覆盖 35%）：央行(PBOC)官方购金周期 连续2月增持 (+19.9t)"
+    },
+    "sentiment": {
+      "code": "S3",
+      "category": "specialized",
+      "title": "情绪面",
+      "score": 49,
+      "direction": "neutral",
+      "coverage": 0.65,
+      "summary": "情绪面 49/100（覆盖 65%）：RSI(14) 过度反应段 45.2（温和谨慎）；羊群效应 / MA20 Z-score Z=-0.62σ"
+    },
+    "positioning": {
+      "code": "S4",
+      "category": "specialized",
+      "title": "筹码面",
+      "score": 53,
+      "direction": "neutral",
+      "coverage": 1,
+      "summary": "筹码面 53/100（覆盖 100%）：CFTC Net/OI 3年拥挤分位 第 30% 分位（筹码分布均衡）；60D 均线成本锚 相对 $3776 -3.4%（贴近成本支撑带）"
+    },
+    "quantitative": {
+      "code": "S5",
+      "category": "specialized",
+      "title": "量化面",
+      "score": 49,
+      "direction": "neutral",
+      "coverage": 0.83,
+      "summary": "纯量化评分 49/100（零LLM、100%可复现，有效因子覆盖 83%）"
+    }
+  },
+  "snippetAudit": {
+    "allMatched": true,
+    "warnings": []
+  },
+  "pathForecastMismatch": false,
+  "llmStatus": "ok",
+  "timedOutDimensions": 0
+}
