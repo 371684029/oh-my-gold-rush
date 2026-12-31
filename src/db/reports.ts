@@ -50,9 +50,16 @@ export class ReportsRepo {
     const rows = this.db.prepare(`
       SELECT * FROM analysis_reports
       WHERE date >= date('now', '-' || ? || ' days')
-      ORDER BY date DESC
+      ORDER BY date DESC, id DESC
     `).all(days) as Record<string, unknown>[];
-    return rows.map(mapRow);
+    const seen = new Set<string>();
+    const deduped: AnalysisReportRow[] = [];
+    for (const row of rows.map(mapRow)) {
+      if (seen.has(row.date)) continue;
+      seen.add(row.date);
+      deduped.push(row);
+    }
+    return deduped;
   }
 
   /**
@@ -81,7 +88,7 @@ export class ReportsRepo {
 
   /** 获取指定日期的报告 */
   getByDate(date: string): AnalysisReportRow | undefined {
-    const row = this.db.prepare(`SELECT * FROM analysis_reports WHERE date = ?`).get(date) as Record<string, unknown> | undefined;
+    const row = this.db.prepare(`SELECT * FROM analysis_reports WHERE date = ? ORDER BY id DESC LIMIT 1`).get(date) as Record<string, unknown> | undefined;
     return row ? mapRow(row) : undefined;
   }
 

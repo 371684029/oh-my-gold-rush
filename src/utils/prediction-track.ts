@@ -3,6 +3,7 @@
 // 写入 docs/goldrush-stats-latest.json 供 Web 展示；日报 MD 嵌入摘要表
 
 import fs from 'node:fs';
+import { atomicWriteFile } from './atomic-write.js';
 import path from 'node:path';
 import type Database from 'better-sqlite3';
 import { ReportsRepo } from '../db/reports.js';
@@ -407,7 +408,7 @@ export function savePredictionTrackJson(
 ): string {
   if (!fs.existsSync(docsDir)) fs.mkdirSync(docsDir, { recursive: true });
   const out = path.join(docsDir, 'goldrush-stats-latest.json');
-  fs.writeFileSync(out, JSON.stringify(stats, null, 2), 'utf-8');
+  atomicWriteFile(out, JSON.stringify(stats, null, 2));
   return out;
 }
 

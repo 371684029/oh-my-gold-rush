@@ -1,6 +1,7 @@
 // 分析运行审计包 — 每次 analysis 可追溯
 
 import fs from 'node:fs';
+import { atomicWriteFile } from './atomic-write.js';
 import path from 'node:path';
 import { getConfig } from './config.js';
 import type { GoldAnalysisReport } from '../types/analysis.js';
@@ -75,6 +76,6 @@ export function saveRunManifest(manifest: RunManifest): string {
   const dir = path.resolve(process.cwd(), 'data', 'manifests');
   if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
   const filename = path.join(dir, `goldrush-manifest-${manifest.date}.json`);
-  fs.writeFileSync(filename, JSON.stringify(manifest, null, 2), 'utf-8');
+  atomicWriteFile(filename, JSON.stringify(manifest, null, 2));
   return filename;
 }

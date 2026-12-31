@@ -108,8 +108,29 @@ import {
 import { printReport } from './analysis-console.js';
 import { runSmartAnalysis } from './analysis-smart.js';
 import { resolveOpencodeBin } from '../agents/base.js';
+import { acquireRunLock } from '../utils/run-lock.js';
+import fs from 'node:fs';
+import path from 'node:path';
 
 export async function analysisCommand(options: {
+  horizon: Horizon;
+  json: boolean;
+  jsonLegacy: boolean;
+  save: boolean;
+  md: boolean;
+  smart: boolean;
+  detail: boolean;
+  quantFallback?: boolean;
+}): Promise<number> {
+  const releaseLock = acquireRunLock('analysis');
+  try {
+    return await analysisCommandLocked(options);
+  } finally {
+    releaseLock();
+  }
+}
+
+async function analysisCommandLocked(options: {
   horizon: Horizon;
   json: boolean;
   jsonLegacy: boolean;
@@ -831,6 +852,15 @@ export async function analysisCommand(options: {
     dayDelta,
     transmission,
     readingChecklist,
+    cftcMissing: (() => {
+      try {
+        const metaPath = path.resolve(process.cwd(), 'docs', 'market-data', 'sync-meta.json');
+        const meta = JSON.parse(fs.readFileSync(metaPath, 'utf-8')) as { sources?: { cftc?: string }; obsDates?: { cftc?: string | null } };
+        return meta.sources?.cftc !== 'ok' || !meta.obsDates?.cftc;
+      } catch {
+        return false;
+      }
+    })(),
   };
 
   // 输出报告

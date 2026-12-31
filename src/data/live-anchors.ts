@@ -193,11 +193,10 @@ export async function fetchLiveAnchors(): Promise<{
   usdcny: LiveAnchorPrice | null;
   sgePremiumUsd: number | null;
 }> {
-  const [goldApi, sinaGold, dxyFred, dxySina, us10y, us2y, tips, sinaShanghai, sinaEtf, usdcny] = await Promise.all([
+  const [goldApi, sinaGold, dxySina, us10y, us2y, tips, sinaShanghai, sinaEtf, usdcny] = await Promise.all([
     fetchGoldApiLive(),
     fetchSinaHq('hf_GC'),
-    fetchFredLatest('DTWEXBGS'),
-    fetchSinaHq('DINIW'), // 美元指数
+    fetchSinaHq('DINIW'), // ICE 美元指数；不用 FRED DTWEXBGS（宽美元，量纲不同）
     fetchFredLatest('DGS10'),
     fetchFredLatest('DGS2'),
     fetchFredLatest('DFII10'),
@@ -207,7 +206,8 @@ export async function fetchLiveAnchors(): Promise<{
   ]);
 
   const gold = goldApi ?? sinaGold;
-  const dxy = dxyFred ?? dxySina;
+  // dollar_index 只接受 ICE 量纲。宽美元不得回填进同一字段。
+  const dxy = dxySina && dxySina.price >= 70 && dxySina.price <= 118 ? dxySina : null;
   const sgePremiumUsd = computeSgePremiumUsd(sinaShanghai?.price, gold?.price, usdcny?.price);
 
   return { gold, dxy, us10y, us2y, tips, shanghai: sinaShanghai, etf: sinaEtf, usdcny, sgePremiumUsd };

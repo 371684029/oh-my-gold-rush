@@ -135,6 +135,15 @@ export function healthyBaseInput(): SystemReliabilityInput {
 }
 
 describe('System Reliability Scoring & Diagnostic Recommendations', () => {
+  it('Yahoo 金价失败但序列已兜底时，fallback_ok 计为正常', () => {
+    const input = healthyBaseInput();
+    input.syncMeta!.sources!.yahooGold = 'fallback_ok';
+    const rep = evaluateSystemReliability(input);
+    const row = rep.telemetry.sources.find(s => s.key === 'yahooGold');
+    expect(row?.status).toBe('ok');
+    expect(row?.statusLabel).toBe('兜底可用');
+  });
+
   it('scores a fully healthy system >= 90 with zero P0 issues', () => {
     const rep = evaluateSystemReliability(healthyBaseInput());
     expect(rep.score).toBeGreaterThanOrEqual(90);

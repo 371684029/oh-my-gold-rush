@@ -52,6 +52,7 @@ export async function sendWebhook(
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(buildWebhookBody(type, msg)),
+      signal: AbortSignal.timeout(15_000),
     });
 
     if (!res.ok) {

@@ -20,6 +20,7 @@ export function getDb(dbPath?: string): Database.Database {
 
   db = new Database(resolvedPath);
   db.pragma('journal_mode = WAL');
+  db.pragma('busy_timeout = 5000');
   db.pragma('foreign_keys = ON');
 
   initializeTables(db);

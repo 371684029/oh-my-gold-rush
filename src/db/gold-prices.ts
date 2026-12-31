@@ -1,5 +1,6 @@
 // 金价快照 CRUD
 import Database from 'better-sqlite3';
+import { sanitizeIceDollarIndex } from '../utils/dollar-index.js';
 import type { GoldPriceRecord } from '../types/market.js';
 import { addCalendarDays, todayDate } from '../utils/time.js';
 
@@ -57,7 +58,7 @@ export class GoldPricesRepo {
     const shanghaiHigh = GoldPricesRepo.sanitize(record.shanghaiHigh);
     const shanghaiLow = GoldPricesRepo.sanitize(record.shanghaiLow);
     const etfNav = GoldPricesRepo.sanitize(record.etfNav);
-    const dollarIndex = GoldPricesRepo.sanitize(record.dollarIndex);
+    const dollarIndex = sanitizeIceDollarIndex(GoldPricesRepo.sanitize(record.dollarIndex));
     const us10yYield = GoldPricesRepo.sanitize(record.us10yYield);
     // tips 可为负，仅拒绝恰好 0 / 非有限
     const tipsYield = record.tipsYield != null && Number.isFinite(record.tipsYield) && record.tipsYield !== 0
@@ -81,7 +82,12 @@ export class GoldPricesRepo {
         shanghai_low = COALESCE(excluded.shanghai_low, gold_prices.shanghai_low),
         etf_nav = COALESCE(excluded.etf_nav, gold_prices.etf_nav),
         etf_change = COALESCE(excluded.etf_change, gold_prices.etf_change),
-        dollar_index = COALESCE(excluded.dollar_index, gold_prices.dollar_index),
+        dollar_index = CASE
+          WHEN excluded.dollar_index IS NOT NULL THEN excluded.dollar_index
+          WHEN gold_prices.dollar_index IS NOT NULL
+            AND (gold_prices.dollar_index < 70 OR gold_prices.dollar_index > 118) THEN NULL
+          ELSE gold_prices.dollar_index
+        END,
         us10y_yield = COALESCE(excluded.us10y_yield, gold_prices.us10y_yield),
         tips_yield = COALESCE(excluded.tips_yield, gold_prices.tips_yield),
         gvz = COALESCE(excluded.gvz, gold_prices.gvz),
@@ -108,7 +114,7 @@ export class GoldPricesRepo {
     const shanghaiHigh = GoldPricesRepo.sanitize(record.shanghaiHigh);
     const shanghaiLow = GoldPricesRepo.sanitize(record.shanghaiLow);
     const etfNav = GoldPricesRepo.sanitize(record.etfNav);
-    const dollarIndex = GoldPricesRepo.sanitize(record.dollarIndex);
+    const dollarIndex = sanitizeIceDollarIndex(GoldPricesRepo.sanitize(record.dollarIndex));
     const us10yYield = GoldPricesRepo.sanitize(record.us10yYield);
     const tipsYield = record.tipsYield != null && Number.isFinite(record.tipsYield) && record.tipsYield !== 0
       ? record.tipsYield
@@ -209,7 +215,7 @@ function mapRow(row: Record<string, unknown>): GoldPriceRecord {
     shanghaiLow: mapNum(row.shanghai_low),
     etfNav: mapNum(row.etf_nav),
     etfChange: row.etf_change as number | null,
-    dollarIndex: mapNum(row.dollar_index),
+    dollarIndex: sanitizeIceDollarIndex(mapNum(row.dollar_index)),
     us10yYield: mapNum(row.us10y_yield),
     tipsYield: mapNum(row.tips_yield, true),
     gvz: mapNum(row.gvz),

@@ -405,6 +405,10 @@ export function evaluateSystemReliability(input: SystemReliabilityInput): System
       status = 'missing';
       statusLabel = '暂无同步记录';
       detail = '尚未完成首次同步或元数据缺失';
+    } else if (rawStatus === 'fallback_ok') {
+      status = 'ok';
+      statusLabel = '兜底可用';
+      detail = obsDate ? `主源未更新，序列已由兜底补到 ${obsDate}` : '主源未更新，序列已由兜底补齐';
     } else if (rawStatus !== 'ok') {
       status = 'degraded';
       statusLabel = rawStatus === 'cached_or_degraded' ? '降级/沿用缓存' : `异常（${rawStatus}）`;

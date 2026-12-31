@@ -14,6 +14,8 @@ import { TRACKED_FUNDS } from '../types/fund.js';
 import type { MarketData, SearchResult } from '../types/market.js';
 import { parseMarketData, isMissingPrice, isValidMarketNumber } from '../schemas/market.js';
 import { fetchLiveAnchors, type LiveAnchorPrice } from '../data/live-anchors.js';
+import { GOLD_ANCHOR_PREFER_PCT, OTHER_ANCHOR_PREFER_PCT, shouldPreferAnchor } from '../utils/anchor-prefer.js';
+import { isIceDollarIndex, shouldPreferDollarAnchor } from '../utils/dollar-index.js';
 import type { SourcedPrice } from '../types/market.js';
 import { archiveSearchRaw, toArchiveEntries } from '../utils/search-raw-archive.js';
 
@@ -317,10 +319,11 @@ export class DataCollectorAgent extends BaseAgent {
           return { price: toPrice(anchor), replaced: null };
         }
         if (isValidMarketNumber(current.value) && current.value > 0) {
-          const dev = (Math.abs(current.value - anchor.price) / anchor.price) * 100;
-          if (dev > 3) {
+          const maxDev = label === '金价' ? GOLD_ANCHOR_PREFER_PCT : OTHER_ANCHOR_PREFER_PCT;
+          if (shouldPreferAnchor(current.value, anchor.price, maxDev)) {
+            const dev = (Math.abs(current.value - anchor.price) / anchor.price) * 100;
             console.warn(
-              `  ⚠️ ${label}: LLM抽价 ${current.value} 与直连锚定 ${anchor.price} 偏差 ${dev.toFixed(1)}% > 3%，锚定优先`,
+              `  ⚠️ ${label}: LLM抽价 ${current.value} 与直连锚定 ${anchor.price} 偏差 ${dev.toFixed(1)}% > ${maxDev}%，锚定优先`,
             );
             return { price: toPrice(anchor), replaced: current };
           }
@@ -369,9 +372,24 @@ export class DataCollectorAgent extends BaseAgent {
         };
       }
 
-      if (anchors.dxy && isMissingPrice(data.dollarIndex?.value)) {
-        data.dollarIndex = { value: toPrice(anchors.dxy) };
-        console.log(`  ⚓ 美元指数锚定: ${anchors.dxy.price} (${anchors.dxy.source})`);
+      if (anchors.dxy && isIceDollarIndex(anchors.dxy.price)) {
+        const cur = data.dollarIndex?.value;
+        const curVal = cur && !isMissingPrice(cur) ? cur.value : null;
+        if (shouldPreferDollarAnchor(curVal, anchors.dxy.price)) {
+          if (curVal != null) {
+            console.warn(
+              `  ⚠️ 美元指数: 抽价 ${curVal} 与 ICE 锚定 ${anchors.dxy.price} 口径不一致或偏差过大，锚定优先`,
+            );
+          } else {
+            console.log(`  ⚓ 美元指数锚定: ${anchors.dxy.price} (${anchors.dxy.source})`);
+          }
+          data.dollarIndex = { value: toPrice(anchors.dxy) };
+        }
+      } else if (data.dollarIndex?.value && !isMissingPrice(data.dollarIndex.value) && !isIceDollarIndex(data.dollarIndex.value.value)) {
+        console.warn(`  ⚠️ 美元指数 ${data.dollarIndex.value.value} 不是 ICE 量纲，已丢弃`);
+        data.dollarIndex = {
+          value: { value: 0, change: 0, source: 'N/A', sourceGrade: 'C', verifiedAt: new Date().toISOString() },
+        };
       }
 
       if (anchors.us10y && isMissingPrice(data.usTreasury?.yield10y)) {
@@ -585,7 +603,10 @@ export class DataCollectorAgent extends BaseAgent {
       shanghaiLow: numOrNull(data.shanghai?.low),
       etfNav: numOrNull(data.etf?.nav),
       etfChange: !isMissingPrice(data.etf?.nav) ? (data.etf?.nav?.change ?? null) : null,
-      dollarIndex: numOrNull(data.dollarIndex?.value),
+      dollarIndex: (() => {
+        const v = numOrNull(data.dollarIndex?.value);
+        return v != null && v >= 70 && v <= 118 ? v : null;
+      })(),
       us10yYield: numOrNull(data.usTreasury?.yield10y),
       tipsYield: data.usTreasury?.tips?.source !== 'N/A' && isValidMarketNumber(data.usTreasury?.tips?.value)
         ? data.usTreasury!.tips!.value

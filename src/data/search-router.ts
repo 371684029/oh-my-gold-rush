@@ -2,6 +2,7 @@
 
 import { tavily, type TavilyClient } from '@tavily/core';
 import { gradeSource } from '../utils/source-rank.js';
+import { runWithControlledConcurrency } from '../utils/fetch-concurrency.js';
 import type { SearchResult, SearchOptions } from '../types/market.js';
 import type { SearchCacheRepo } from '../db/search-cache.js';
 
@@ -63,11 +64,16 @@ export class SearchRouter {
     }
 
     try {
-      const res = await this.client.search(query, {
-        maxResults: options.numResults ?? 5,
-        topic: 'finance',
-        searchDepth: 'basic',
-      });
+      const res = await Promise.race([
+        this.client.search(query, {
+          maxResults: options.numResults ?? 5,
+          topic: 'finance',
+          searchDepth: 'basic',
+        }),
+        new Promise<never>((_, reject) => {
+          setTimeout(() => reject(new Error('tavily_timeout_20s')), 20_000);
+        }),
+      ]);
 
       const results: SearchResult[] = res.results.map((r) => ({
         title: r.title,
@@ -95,14 +101,14 @@ export class SearchRouter {
     options: BatchSearchOptions = {},
   ): Promise<Map<string, SearchResult[]>> {
     const numResults = options.numResults ?? 5;
-    const entries = await Promise.all(
-      searches.map(async (s) => {
-        const results = await this.search(s.query, { numResults });
-        return [s.query, results] as const;
+    const results = await runWithControlledConcurrency(
+      searches.map(s => async () => {
+        const hits = await this.search(s.query, { numResults });
+        return [s.query, hits] as const;
       }),
+      { envValue: process.env.GOLDRUSH_FETCH_CONCURRENCY },
     );
-
-    return new Map(entries);
+    return new Map(results);
   }
 }
 

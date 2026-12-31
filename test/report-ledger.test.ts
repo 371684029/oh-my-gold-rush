@@ -141,6 +141,27 @@ describe('数据账本 export → hydrate', () => {
     expect(first.endsWith('\n')).toBe(true);
   });
 
+  it('导出时同一日期只留最大 id，并从 meta 补上账本缺失日', () => {
+    const docsDir = tmpDocsDir();
+    const db = makeDb();
+    insertReport(db, 1, '2026-06-16', 61, '{"v":"old"}');
+    insertReport(db, 2, '2026-06-16', 70, '{"v":"new"}');
+    fs.writeFileSync(path.join(docsDir, 'goldrush-analysis-2026-12-31.meta.json'), JSON.stringify({
+      date: '2026-12-31',
+      generatedAt: '2026-12-31T02:08:02.810Z',
+      score: 44,
+      direction: 'neutral',
+      quantScore: 57,
+      midTermScore: 41,
+    }));
+    const exported = exportLedgers(db, docsDir);
+    expect(exported.reports.rows).toBe(2);
+    const lines = fs.readFileSync(ledgerFilePaths(docsDir).reports, 'utf-8').trim().split('\n').map(l => JSON.parse(l));
+    expect(lines.map((r: { date: string }) => r.date).sort()).toEqual(['2026-06-16', '2026-12-31']);
+    expect(lines.find((r: { date: string }) => r.date === '2026-06-16').id).toBe(2);
+    expect(lines.find((r: { date: string }) => r.date === '2026-12-31').id).toBeLessThan(0);
+  });
+
   it('解析器拒绝缺 id / 空 reportJson / 非法日期的行', () => {
     expect(parseReportLedgerRow({ id: 0, reportJson: '{}' })).toBeNull();
     expect(parseReportLedgerRow({ id: 1, reportJson: '' })).toBeNull();
